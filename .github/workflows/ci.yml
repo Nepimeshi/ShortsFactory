@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Production build (Electron + Renderer)
+        run: npm run build
+
+      - name: Run unit & mocked integration tests (no GPU, no paid APIs)
+        run: >
+          node --test
+          tests/database-and-projects.test.mjs
+          tests/workspace-guard.test.mjs
+          tests/phase2-validators.test.mjs
+          tests/phase8-youtube.test.mjs
+          tests/phase9-release-qa.test.mjs
+          tests/orchestrator.test.mjs
+          tests/multi-gpu.test.mjs

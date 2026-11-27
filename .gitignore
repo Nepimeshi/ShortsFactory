@@ -1,0 +1,60 @@
+# Dependencies & environments
+node_modules/
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Build & release outputs
+dist-electron/
+dist-renderer/
+dist-release/
+*.AppImage
+*.deb
+*.rpm
+*.tar.gz
+*.zip
+
+# Secrets, credentials & local env files
+.env
+.env.*
+!.env.example
+.gemini/
+.gemini/.env
+*.kwallet
+*.pem
+*.key
+*client_secret*.json
+*service_account*.json
+
+# Local SQLite databases & backups
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.bak
+
+# Personal projects, generated media, renders & downloaded 3D assets
+projects/
+**/assets/library/
+10_renders/
+11_output/
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.wav
+*.mp3
+*.blend
+*.blend1
+*.blend2
+*.part
+
+# Runtime logs, diagnostics & temp files
+diagnostics/
+logs/
+*.log
+.DS_Store
+Thumbs.db

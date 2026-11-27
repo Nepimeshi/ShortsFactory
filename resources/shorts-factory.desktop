@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Shorts Factory
+Comment=AI-powered 3D educational YouTube Shorts studio powered by Antigravity and Blender
+Exec=shorts-factory %U
+Icon=shorts-factory
+Terminal=false
+Type=Application
+Categories=AudioVideo;Video;
+StartupWMClass=ShortsFactory
+Keywords=Shorts;YouTube;Blender;3D;FFmpeg;Antigravity;
