@@ -4,6 +4,7 @@ export type NavSection =
   | "research-scripts"
   | "storyboard"
   | "animation-blueprint"
+  | "environment-director"
   | "asset-library"
   | "scene-builder"
   | "animation-inspection"
@@ -469,6 +470,7 @@ export interface ProductionPackageV2 {
   visualStyleBible?: VisualStyleBible | null;
   assetRegistry?: AssetRegistryDocument | null;
   animationBlueprint?: AnimationBlueprintDocument | null;
+  environmentBlueprint?: EnvironmentBlueprintDocument | null;
 }
 
 // ==========================================
@@ -655,6 +657,7 @@ export interface ProjectContentBundle {
   visualStyleBible?: VisualStyleBible | null;
   assetRegistry?: AssetRegistryDocument | null;
   animationBlueprint?: AnimationBlueprintDocument | null;
+  environmentBlueprint?: EnvironmentBlueprintDocument | null;
   productionPackage: ProductionPackageV2 | null;
 }
 
@@ -1897,7 +1900,83 @@ export interface YoutubeDashboardState {
 // Free AI-Assisted 3D Asset Library & Automatic Downloader
 // ---------------------------------------------------------------------------
 
-export type AssetProviderId = "shep3d" | "polyhaven" | "grab3d";
+export type AssetProviderId =
+  | "shep3d"
+  | "polyhaven"
+  | "grab3d"
+  | "gobkit"
+  | "3dvalley"
+  | "mixamo_local";
+
+export type UnifiedAssetType =
+  | "model"
+  | "prop"
+  | "machinery"
+  | "environment"
+  | "hdri"
+  | "material"
+  | "texture"
+  | "character_rigged"
+  | "character_animated"
+  | "animation_clip"
+  | "skeleton_rig";
+
+export type CanonicalCharacterAction =
+  | "idle"
+  | "walking"
+  | "running"
+  | "talking"
+  | "pointing"
+  | "waving"
+  | "sitting"
+  | "standing"
+  | "picking_up"
+  | "working"
+  | "reacting"
+  | "turning"
+  | "jumping"
+  | "falling"
+  | "dancing"
+  | "fighting"
+  | "other";
+
+export type SkeletonRigFamily =
+  | "mixamo"
+  | "rigify"
+  | "gobkit_armature"
+  | "humanoid_generic"
+  | "quadruped"
+  | "unknown";
+
+export interface SkeletonMetadata {
+  armatureName: string | null;
+  boneCount: number;
+  boneNames: string[];
+  rigFamily: SkeletonRigFamily;
+  humanoidMapping: Record<string, string>;
+  mappingConfidence: number;
+}
+
+export interface AnimationClipMetadata {
+  name: string;
+  canonicalAction: CanonicalCharacterAction;
+  startFrame: number;
+  endFrame: number;
+  fps: number;
+  durationSeconds: number;
+  hasRootMotion: boolean;
+  source: "embedded" | "manifest_range" | "standalone_clip";
+}
+
+export interface CharacterActionSequenceStep {
+  action: CanonicalCharacterAction;
+  clipName?: string | null;
+  startFrame: number;
+  endFrame: number;
+  blendFrames?: number;
+  loop?: boolean;
+  moveDistanceMeters?: number;
+}
 
 export type AssetLibraryCategory =
   | "machinery"
@@ -1953,7 +2032,7 @@ export interface RemoteAssetCandidate {
   title: string;
   description: string;
   category: AssetLibraryCategory;
-  assetType: "model" | "hdri" | "material" | "texture";
+  assetType: UnifiedAssetType;
   tags: string[];
   thumbnailUrl: string | null;
   sourceUrl: string;
@@ -1966,6 +2045,10 @@ export interface RemoteAssetCandidate {
   materials: string[];
   formats: AssetDownloadFormat[];
   detailTier?: string | null;
+  rigged?: boolean;
+  animated?: boolean;
+  skeleton?: SkeletonMetadata | null;
+  animations?: AnimationClipMetadata[];
   rankScore: number;
   suitabilityNotes: string;
 }
@@ -1983,7 +2066,10 @@ export interface AssetSearchRequest {
   query: string;
   providers?: AssetProviderId[];
   category?: AssetLibraryCategory | "all";
-  assetType?: "model" | "hdri" | "material" | "texture" | "all";
+  assetType?: UnifiedAssetType | "all";
+  riggedOnly?: boolean;
+  animatedOnly?: boolean;
+  actionQuery?: string;
   allowCcBy?: boolean;
   limit?: number;
 }
@@ -2010,6 +2096,10 @@ export interface BlenderAssetValidationReport {
   originMeters: [number, number, number];
   orientationEulerDeg: [number, number, number];
   optimized: boolean;
+  rigged?: boolean;
+  animated?: boolean;
+  skeleton?: SkeletonMetadata | null;
+  animations?: AnimationClipMetadata[];
   errors: string[];
   warnings: string[];
 }
@@ -2030,7 +2120,7 @@ export interface LocalAssetRecord {
   name: string;
   description: string;
   category: AssetLibraryCategory;
-  assetType: "model" | "hdri" | "material" | "texture";
+  assetType: UnifiedAssetType;
   tags: string[];
   sourceUrl: string;
   author: string | null;
@@ -2045,6 +2135,10 @@ export interface LocalAssetRecord {
   dimensionsMeters: [number, number, number] | null;
   polygonCount: number | null;
   materials: string[];
+  rigged?: boolean;
+  animated?: boolean;
+  skeleton?: SkeletonMetadata | null;
+  animations?: AnimationClipMetadata[];
   importStatus: LocalAssetImportStatus;
   validationReport: BlenderAssetValidationReport | null;
   favorite: boolean;
@@ -2139,6 +2233,7 @@ export type InspectionCategory =
   | "motion_quality"
   | "camera"
   | "geometry_interaction"
+  | "environment"
   | "visual_ai";
 
 export type InspectionStrictness = "relaxed" | "standard" | "strict";
@@ -2151,6 +2246,8 @@ export type InspectionRepairActionType =
   | "smooth_keyframe_discontinuity"
   | "restore_broken_material"
   | "fix_scene_frame_range"
+  | "restore_environment_world"
+  | "generate_procedural_environment"
   | "none";
 
 export interface AnimationInspectionSettings {
@@ -2256,4 +2353,229 @@ export interface InspectionJobState {
   error: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+}
+
+// ==========================================
+// Environment Director & Cinematic Backgrounds
+// ==========================================
+
+export type EnvironmentPresetId =
+  | "cinematic_scientific"
+  | "futuristic_laboratory"
+  | "realistic_industrial"
+  | "microscopic_visualization"
+  | "deep_space"
+  | "natural_documentary"
+  | "architectural"
+  | "cinematic_abstract"
+  | "minimal_studio"
+  | "dark_technical_visualization";
+
+export type EnvironmentConstructionMethod =
+  | "procedural"
+  | "free_assets"
+  | "image_plate"
+  | "hybrid";
+
+export type EnvironmentType =
+  | "laboratory"
+  | "industrial_workshop"
+  | "scientific_chamber"
+  | "technical_chamber"
+  | "natural_landscape"
+  | "abstract_scientific"
+  | "microscopic_field"
+  | "architectural_interior"
+  | "deep_space"
+  | "studio_cyclorama";
+
+export interface EnvironmentStyleParameters {
+  brightness: number; // 0.5 .. 1.6
+  contrast: number; // 0.7 .. 1.5
+  palettePrimaryHex: string;
+  paletteSecondaryHex: string;
+  paletteBackgroundHex: string;
+  paletteAccentHex: string;
+  complexity: "low" | "medium" | "high";
+  lightingIntensity: number; // 0.5 .. 2.0
+  atmosphericDensity: number; // 0.0 .. 0.5
+  backgroundDetail: "low" | "medium" | "high";
+  depthOfFieldEnabled: boolean;
+  dofFStop: number; // 1.4 .. 8.0
+  realism: number; // 0.2 .. 1.0
+}
+
+export interface EnvironmentWorldShaderConfig {
+  mode:
+    | "gradient_dome"
+    | "hdri"
+    | "studio_cyclorama"
+    | "deep_space_nebula"
+    | "microscopic_field";
+  zenithHex: string;
+  horizonHex: string;
+  nadirHex: string;
+  strength: number;
+  hdriPath?: string | null;
+  hdriName?: string | null;
+  hdriLicense?: string | null;
+  hdriSourceUrl?: string | null;
+  backgroundPlatePath?: string | null;
+}
+
+export interface EnvironmentLightSpec {
+  type: "AREA" | "SPOT" | "SUN" | "POINT";
+  colorHex: string;
+  energy: number;
+  offset: [number, number, number];
+  size: number;
+}
+
+export interface EnvironmentLightingRig {
+  keyLight: EnvironmentLightSpec;
+  fillLight: EnvironmentLightSpec;
+  rimLight: EnvironmentLightSpec;
+  environmentalLights: EnvironmentLightSpec[];
+  volumetricFog: {
+    enabled: boolean;
+    density: number;
+    colorHex: string;
+    anisotropy: number;
+  };
+}
+
+export interface EnvironmentGeometryElement {
+  id: string;
+  name: string;
+  kind:
+    | "floor_plane"
+    | "lab_bench"
+    | "back_wall_panels"
+    | "side_columns"
+    | "equipment_rack"
+    | "oscilloscope_console"
+    | "overhead_truss"
+    | "cyclorama_sweep"
+    | "field_ring"
+    | "bokeh_cluster"
+    | "starfield_cluster"
+    | "conduit_ribs"
+    | "foreground_frame_prop"
+    | "background_plate";
+  layer: "foreground" | "midground" | "background";
+  position: [number, number, number];
+  scale: [number, number, number];
+  colorHex: string;
+  emissiveHex?: string | null;
+  emissiveStrength?: number;
+  roughness?: number;
+  metallic?: number;
+}
+
+export interface EnvironmentShotBlueprint {
+  shotId: string;
+  sceneNumber: number;
+  environmentId: string;
+  environmentName: string;
+  environmentType: EnvironmentType;
+  presetId: EnvironmentPresetId;
+  constructionMethod: EnvironmentConstructionMethod;
+  description: string;
+  intentionalDarkScene: boolean;
+  transparentBackground: boolean;
+  foregroundElements: string[];
+  midgroundElements: string[];
+  backgroundElements: string[];
+  groundSurface: {
+    type: string;
+    material: string;
+    colorHex: string;
+    roughness: number;
+    metallic: number;
+  };
+  environmentalGeometry: EnvironmentGeometryElement[];
+  worldShader: EnvironmentWorldShaderConfig;
+  lightingRig: EnvironmentLightingRig;
+  colorPalette: {
+    primaryHex: string;
+    secondaryHex: string;
+    backgroundHex: string;
+    accentHex: string;
+  };
+  cameraComposition: {
+    aspectRatio: "9:16" | "16:9";
+    framingMode: "establishing" | "medium" | "closeup" | "macro" | "wide";
+    depthOfField: boolean;
+    fStop: number;
+    minClearanceMeters: number;
+  };
+  continuityRequirements: string[];
+  requiredAssets: string[];
+  noObscureSubjects: string[];
+  approved: boolean;
+}
+
+export interface EnvironmentContinuityGroup {
+  environmentId: string;
+  name: string;
+  presetId: EnvironmentPresetId;
+  sceneNumbers: number[];
+  sharedPaletteHex: string;
+  lightingDirectionNote: string;
+}
+
+export interface EnvironmentAiDiagnosticsSummary {
+  method: "acp_ai" | "deterministic_fallback";
+  summary: string;
+  selectedHdriMaps: Array<{
+    environmentId: string;
+    hdriId: string;
+    hdriName: string;
+    license: string;
+    sourceUrl: string;
+    localPath: string;
+    reusedFromCache: boolean;
+  }>;
+  analyzedAt: string;
+}
+
+export interface EnvironmentBlueprintDocument {
+  schemaVersion: "1.0.0";
+  projectId: string;
+  defaultPresetId: EnvironmentPresetId;
+  autoGenerateEnabled: boolean;
+  styleParams: EnvironmentStyleParameters;
+  shots: EnvironmentShotBlueprint[];
+  continuityGroups: EnvironmentContinuityGroup[];
+  aiDiagnostics?: EnvironmentAiDiagnosticsSummary | null;
+  updatedAt: string;
+  approvedAt: string | null;
+}
+
+export interface EnvironmentPresetDefinition {
+  id: EnvironmentPresetId;
+  name: string;
+  description: string;
+  environmentType: EnvironmentType;
+  defaultConstructionMethod: EnvironmentConstructionMethod;
+  intentionalDarkScene: boolean;
+  worldShader: EnvironmentWorldShaderConfig;
+  styleParams: EnvironmentStyleParameters;
+  groundMaterial: {
+    type: string;
+    material: string;
+    colorHex: string;
+    roughness: number;
+    metallic: number;
+  };
+  lightingProfile: {
+    keyColorHex: string;
+    keyEnergy: number;
+    fillColorHex: string;
+    fillEnergy: number;
+    rimColorHex: string;
+    rimEnergy: number;
+    envLightColorHex: string;
+    envLightEnergy: number;
+  };
 }

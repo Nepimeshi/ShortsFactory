@@ -9,11 +9,20 @@ import { AssetLibraryService } from "./assets/assetLibraryService.js";
 import { BlenderService } from "./blender/blenderService.js";
 import { AiContentService } from "./content/aiContentService.js";
 import { ShortsDatabase } from "./db/database.js";
+import { EnvironmentDirectorService } from "./environment/environmentDirectorService.js";
 import { AnimationInspectionService } from "./inspection/animationInspectionService.js";
 import { registerIpcHandlers } from "./ipc.js";
 import { AppLogger } from "./logging/logger.js";
 import { ProjectManager } from "./projects/projectManager.js";
 import { probeEnvironment } from "./system/environmentProbe.js";
+import {
+  isPathInsideRoot,
+  resolveDefaultAgyPath,
+  resolveDefaultBlenderPath,
+  resolveDefaultFfmpegPath,
+  resolveDefaultPythonPath,
+  resolveWindowIconPath
+} from "./system/platform.js";
 import { ThumbnailMetadataService } from "./thumbnail/thumbnailService.js";
 import { AutomationService } from "./automation/automationService.js";
 import { TtsCredentialStore } from "./tts/credentialStore.js";
@@ -55,10 +64,10 @@ let animationInspectionService: AnimationInspectionService | null = null;
 let activeProjectManager: ProjectManager | null = null;
 let activeProjectId: string | null = null;
 let cachedEnvironment: EnvironmentStatus = {
-  antigravityCli: { installed: false, path: "/home/misagh/.local/bin/agy", version: null, error: "Not probed yet" },
-  blender: { installed: false, path: "blender", version: null, error: "Not probed yet" },
-  ffmpeg: { installed: false, path: "ffmpeg", version: null, error: "Not probed yet" },
-  pythonVenv: { installed: false, path: path.join(WORKSPACE_ROOT, ".venv/bin/python"), version: null, error: "Not probed yet" },
+  antigravityCli: { installed: false, path: resolveDefaultAgyPath(), version: null, error: "Not probed yet" },
+  blender: { installed: false, path: resolveDefaultBlenderPath(), version: null, error: "Not probed yet" },
+  ffmpeg: { installed: false, path: resolveDefaultFfmpegPath(), version: null, error: "Not probed yet" },
+  pythonVenv: { installed: false, path: resolveDefaultPythonPath(WORKSPACE_ROOT), version: null, error: "Not probed yet" },
   ttsProvider: {
     status: "unconfigured",
     providerName: "No provider configured",
@@ -71,7 +80,7 @@ let cachedEnvironment: EnvironmentStatus = {
 
 function createMainWindow(): BrowserWindow {
   const preloadPath = path.join(WORKSPACE_ROOT, "dist-electron/preload/preload/index.js");
-  const iconCandidate = path.join(WORKSPACE_ROOT, "resources", "icon.png");
+  const iconCandidate = resolveWindowIconPath(WORKSPACE_ROOT);
 
   const win = new BrowserWindow({
     width: 1480,
@@ -80,7 +89,7 @@ function createMainWindow(): BrowserWindow {
     minHeight: 720,
     title: "SHORTS FACTORY",
     backgroundColor: "#0d0f12",
-    icon: fs.existsSync(iconCandidate) ? iconCandidate : undefined,
+    icon: iconCandidate,
     show: false,
     webPreferences: {
       preload: preloadPath,
@@ -181,25 +190,6 @@ function canWriteDirectory(dirPath: string): boolean {
   }
 }
 
-function resolveDefaultAgyPath(): string {
-  const candidates = [
-    path.join(os.homedir(), ".local", "bin", "agy"),
-    "/usr/local/bin/agy",
-    "/usr/bin/agy"
-  ];
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
-  }
-  return "agy";
-}
-
-function resolveDefaultBinary(candidates: string[], fallback: string): string {
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
-  }
-  return fallback;
-}
-
 async function bootstrap(): Promise<void> {
   const userDataDir = app.getPath("userData");
   const useRepoLocalStorage = !app.isPackaged && canWriteDirectory(WORKSPACE_ROOT);
@@ -214,8 +204,8 @@ async function bootstrap(): Promise<void> {
   const defaultSettings: AppSettings = {
     agyBinaryPath: resolveDefaultAgyPath(),
     projectsRootDir: defaultProjectsRoot,
-    blenderBinaryPath: resolveDefaultBinary(["/usr/bin/blender", "/usr/local/bin/blender"], "blender"),
-    ffmpegBinaryPath: resolveDefaultBinary(["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg"], "ffmpeg"),
+    blenderBinaryPath: resolveDefaultBlenderPath(),
+    ffmpegBinaryPath: resolveDefaultFfmpegPath(),
     defaultCategory: "How Everyday Objects Work",
     autoFitNarrationToStoryboard: false,
     disableGpuHip: false,
@@ -245,6 +235,14 @@ async function bootstrap(): Promise<void> {
     logger,
     () => db!.getSettings().agyBinaryPath,
     getApprovedRoots
+  );
+
+  const environmentDirectorService = new EnvironmentDirectorService(
+    db,
+    projectManager,
+    logger,
+    acpClient,
+    userDataDir
   );
 
   const contentService = new AiContentService(
@@ -380,6 +378,7 @@ async function bootstrap(): Promise<void> {
     thumbnailService,
     animationInspectionService,
     assetLibraryService,
+    environmentDirectorService,
     getFfmpegPath: () => db!.getSettings().ffmpegBinaryPath,
     getProjectsRootDir: () => db!.getSettings().projectsRootDir,
     onProjectCompleted: async (projectId) => {
@@ -418,6 +417,7 @@ async function bootstrap(): Promise<void> {
     youtubeService,
     assetLibraryService,
     animationInspectionService,
+    environmentDirectorService,
     probeEnv: () => probeEnvironment(db!.getSettings(), WORKSPACE_ROOT),
     getActiveProjectId: () => activeProjectId,
     setActiveProjectId: (id) => {
@@ -437,7 +437,7 @@ app.whenReady().then(() => {
     try {
       const parsed = new URL(request.url);
       const projectId = decodeURIComponent(parsed.hostname);
-      const relPath = decodeURIComponent(parsed.pathname.replace(/^\/+/, ""));
+      const relPath = decodeURIComponent(parsed.pathname.replace(/^\/+/, "")).replace(/\\/g, "/");
       const project = activeProjectManager?.getProject(projectId);
       if (!project || !relPath) {
         return new Response("Not Found", { status: 404 });
@@ -448,10 +448,10 @@ app.whenReady().then(() => {
       const rendersRoot = path.resolve(project.workspacePath, "10_renders");
       const resolved = path.resolve(project.workspacePath, relPath);
       const allowed =
-        resolved.startsWith(videoRoot + path.sep) ||
-        resolved.startsWith(audioRoot + path.sep) ||
-        resolved.startsWith(thumbRoot + path.sep) ||
-        resolved.startsWith(rendersRoot + path.sep);
+        isPathInsideRoot(resolved, videoRoot) ||
+        isPathInsideRoot(resolved, audioRoot) ||
+        isPathInsideRoot(resolved, thumbRoot) ||
+        isPathInsideRoot(resolved, rendersRoot);
       if (!allowed || !fs.existsSync(resolved)) {
         return new Response("Forbidden", { status: 403 });
       }
@@ -495,6 +495,9 @@ app.on("before-quit", (event) => {
       }
       if (blenderService) {
         await blenderService.cancelActiveJob();
+      }
+      if (animationInspectionService) {
+        await animationInspectionService.cancelActiveJob();
       }
       if (acpClient) {
         await acpClient.disconnect();

@@ -17,7 +17,12 @@ import type {
   ChatMessage,
   ContentGenerationProgress,
   DashboardSummary,
+  EnvironmentBlueprintDocument,
+  EnvironmentConstructionMethod,
+  EnvironmentPresetDefinition,
+  EnvironmentPresetId,
   EnvironmentStatus,
+  EnvironmentStyleParameters,
   FfmpegEncoderCapabilities,
   IdeaItem,
   InspectionJobState,
@@ -85,6 +90,15 @@ export const IPC_CHANNELS = {
   ENV_PROBE: "env:probe",
   SETTINGS_GET: "settings:get",
   SETTINGS_UPDATE: "settings:update",
+  SETTINGS_BROWSE_PATH: "settings:browse-path",
+
+  ENV_DIRECTOR_LIST_PRESETS: "env-director:list-presets",
+  ENV_DIRECTOR_GET_BLUEPRINT: "env-director:get-blueprint",
+  ENV_DIRECTOR_GENERATE: "env-director:generate",
+  ENV_DIRECTOR_SAVE: "env-director:save",
+  ENV_DIRECTOR_APPROVE: "env-director:approve",
+  ENV_DIRECTOR_REGENERATE_SHOT: "env-director:regenerate-shot",
+  ENV_DIRECTOR_AUTO_DIRECT: "env-director:auto-direct",
 
   ACP_CONNECT: "acp:connect",
   ACP_DISCONNECT: "acp:disconnect",
@@ -231,6 +245,7 @@ export const IPC_CHANNELS = {
   ASSET_TOGGLE_FAVORITE: "asset:toggle-favorite",
   ASSET_REMOVE: "asset:remove",
   ASSET_RETRY_VALIDATION: "asset:retry-validation",
+  ASSET_IMPORT_LOCAL: "asset:import-local",
   ASSET_OPEN_FOLDER: "asset:open-folder",
 
   // Step 4 Animation Inspection & Automatic Quality Control
@@ -365,6 +380,41 @@ export interface ShortsFactoryBridge {
   probeEnvironment(): Promise<EnvironmentStatus>;
   getSettings(): Promise<AppSettings>;
   updateSettings(partial: Partial<AppSettings>): Promise<AppSettings>;
+  browseSettingPath(input: {
+    kind: "file" | "directory";
+    title?: string;
+    defaultPath?: string;
+  }): Promise<string | null>;
+
+  listEnvironmentPresets(): Promise<EnvironmentPresetDefinition[]>;
+  getEnvironmentBlueprint(projectId: string): Promise<EnvironmentBlueprintDocument | null>;
+  generateEnvironmentBlueprint(input: {
+    projectId: string;
+    defaultPresetId?: EnvironmentPresetId;
+    constructionMethod?: EnvironmentConstructionMethod;
+    styleParams?: Partial<EnvironmentStyleParameters>;
+    autoGenerateEnabled?: boolean;
+  }): Promise<EnvironmentBlueprintDocument>;
+  saveEnvironmentBlueprint(
+    projectId: string,
+    doc: EnvironmentBlueprintDocument
+  ): Promise<EnvironmentBlueprintDocument>;
+  approveEnvironmentBlueprint(
+    projectId: string,
+    approved: boolean
+  ): Promise<EnvironmentBlueprintDocument>;
+  regenerateShotEnvironment(input: {
+    projectId: string;
+    sceneNumber: number;
+    presetId?: EnvironmentPresetId;
+    constructionMethod?: EnvironmentConstructionMethod;
+  }): Promise<EnvironmentBlueprintDocument>;
+  autoDirectEnvironmentWithAi(input: {
+    projectId: string;
+    useAi?: boolean;
+    autoDownloadHdri?: boolean;
+    autoApprove?: boolean;
+  }): Promise<EnvironmentBlueprintDocument>;
 
   connectAcp(): Promise<AcpRuntimeInfo>;
   disconnectAcp(): Promise<AcpRuntimeInfo>;
@@ -635,6 +685,10 @@ export interface ShortsFactoryBridge {
   toggleAssetFavorite(localAssetId: string): Promise<LocalAssetRecord>;
   removeLocalAsset(localAssetId: string): Promise<AssetLibraryDashboardState>;
   retryLocalAssetValidation(localAssetId: string): Promise<LocalAssetRecord>;
+  importLocalCharacterOrAnimation(input: {
+    projectId?: string | null;
+    assetType?: "character_rigged" | "character_animated" | "animation_clip" | "model";
+  }): Promise<LocalAssetRecord | null>;
   openLocalAssetFolder(localAssetId: string): Promise<void>;
 
   getInspectionSummary(projectId: string): Promise<ProjectInspectionSummary | null>;

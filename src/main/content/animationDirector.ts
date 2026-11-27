@@ -1332,12 +1332,14 @@ export function attachDirectorArtifactsToProductionPackage(
     visualStyleBible?: VisualStyleBible | null;
     assetRegistry?: AssetRegistryDocument | null;
     animationBlueprint?: AnimationBlueprintDocument | null;
+    environmentBlueprint?: ProductionPackageV2["environmentBlueprint"];
   }
 ): ProductionPackageV2 {
   return {
     ...pkg,
     visualStyleBible: artifacts.visualStyleBible ?? pkg.visualStyleBible ?? null,
     assetRegistry: artifacts.assetRegistry ?? pkg.assetRegistry ?? null,
-    animationBlueprint: artifacts.animationBlueprint ?? pkg.animationBlueprint ?? null
+    animationBlueprint: artifacts.animationBlueprint ?? pkg.animationBlueprint ?? null,
+    environmentBlueprint: artifacts.environmentBlueprint ?? pkg.environmentBlueprint ?? null
   };
 }

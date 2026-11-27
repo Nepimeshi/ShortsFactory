@@ -8,32 +8,19 @@ import type {
   FfprobeValidationReport
 } from "../../shared/domainTypes.js";
 
+import {
+  resolveDefaultFfmpegPath,
+  resolveDefaultFfprobePath
+} from "../system/platform.js";
+
 const execFileAsync = promisify(execFile);
 
 export function resolveFfmpegExecutable(configuredPath: string): string {
-  const cleaned = configuredPath.trim();
-  if (cleaned) {
-    if (!path.isAbsolute(cleaned) || fs.existsSync(cleaned)) {
-      return cleaned;
-    }
-  }
-  if (fs.existsSync("/usr/bin/ffmpeg")) {
-    return "/usr/bin/ffmpeg";
-  }
-  return "ffmpeg";
+  return resolveDefaultFfmpegPath(configuredPath);
 }
 
 export function resolveFfprobeExecutable(ffmpegPath: string): string {
-  if (ffmpegPath && path.isAbsolute(ffmpegPath)) {
-    const sibling = path.join(path.dirname(ffmpegPath), "ffprobe");
-    if (fs.existsSync(sibling)) {
-      return sibling;
-    }
-  }
-  if (fs.existsSync("/usr/bin/ffprobe")) {
-    return "/usr/bin/ffprobe";
-  }
-  return "ffprobe";
+  return resolveDefaultFfprobePath(ffmpegPath);
 }
 
 function parseFrameRate(raw: unknown): number {

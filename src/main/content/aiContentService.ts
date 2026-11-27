@@ -751,7 +751,8 @@ export class AiContentService {
     pkg = attachDirectorArtifactsToProductionPackage(pkg, {
       visualStyleBible: bundle.visualStyleBible ?? null,
       assetRegistry: bundle.assetRegistry ?? null,
-      animationBlueprint: bundle.animationBlueprint ?? null
+      animationBlueprint: bundle.animationBlueprint ?? null,
+      environmentBlueprint: bundle.environmentBlueprint ?? null
     });
 
     validateProductionPackage(pkg);

@@ -151,6 +151,23 @@ export interface AutomationAssetAdapter {
   }): Promise<AssetDiscoveryReport>;
 }
 
+export interface AutomationEnvironmentAdapter {
+  getEnvironmentBlueprint(projectId: string): { autoGenerateEnabled?: boolean } | null;
+  generateEnvironmentBlueprint(input: { projectId: string }): unknown;
+  autoDirectEnvironmentWithAiDiagnostics?(input: {
+    projectId: string;
+    useAi?: boolean;
+    autoDownloadHdri?: boolean;
+    autoApprove?: boolean;
+  }): Promise<{
+    shots: unknown[];
+    aiDiagnostics?: {
+      method: string;
+      selectedHdriMaps: Array<{ hdriName: string }>;
+    } | null;
+  }>;
+}
+
 export interface AutomationServiceDeps {
   db: ShortsDatabase;
   projectManager: ProjectManager;
@@ -162,6 +179,7 @@ export interface AutomationServiceDeps {
   thumbnailService: AutomationThumbnailAdapter;
   animationInspectionService?: AutomationInspectionAdapter;
   assetLibraryService?: AutomationAssetAdapter;
+  environmentDirectorService?: AutomationEnvironmentAdapter;
   getFfmpegPath: () => string;
   getProjectsRootDir: () => string;
   emitProgress?: (evt: AutomationProgressEvent) => void;
@@ -1026,6 +1044,40 @@ export class AutomationService {
             });
           }
         }
+        // Automatic AI-Diagnosed Environment Director + Free CC0 HDRI Map resolution
+        if (this.deps.environmentDirectorService) {
+          try {
+            const existingEnv = this.deps.environmentDirectorService.getEnvironmentBlueprint(project.id);
+            if (!existingEnv) {
+              if (this.deps.environmentDirectorService.autoDirectEnvironmentWithAiDiagnostics) {
+                const envDoc =
+                  await this.deps.environmentDirectorService.autoDirectEnvironmentWithAiDiagnostics({
+                    projectId: project.id,
+                    useAi: true,
+                    autoDownloadHdri: true,
+                    autoApprove: config.mode === "full_automation"
+                  });
+                const hdriCount = envDoc.aiDiagnostics?.selectedHdriMaps.length ?? 0;
+                const method = envDoc.aiDiagnostics?.method ?? "deterministic";
+                blueprintNote += ` + environments (${envDoc.shots.length} shots, ${hdriCount} CC0 HDRI maps via ${method})`;
+              } else {
+                this.deps.environmentDirectorService.generateEnvironmentBlueprint({
+                  projectId: project.id
+                });
+                blueprintNote += " + environments";
+              }
+            }
+          } catch (envErr) {
+            this.deps.logger.warn(
+              "automation",
+              "Environment Director AI diagnostics warning; continuing with fallback",
+              {
+                projectId: project.id,
+                error: envErr instanceof Error ? envErr.message : String(envErr)
+              }
+            );
+          }
+        }
         const pkg = this.deps.contentService.buildProductionPackage(project.id);
         return {
           job,
@@ -1040,6 +1092,22 @@ export class AutomationService {
         const status = this.deps.blenderService.getProjectStatus(projectId);
         if (status.hasBlendFile && status.scriptPath && (status.report?.objectsBuilt?.length ?? 0) > 0) {
           return { job, recovered: true, notes: "Reused existing scene.blend and generate_scene.py" };
+        }
+        // Safety net: ensure AI-directed cinematic environments exist before building scene.blend
+        if (this.deps.environmentDirectorService) {
+          const existingEnv = this.deps.environmentDirectorService.getEnvironmentBlueprint(projectId);
+          if (!existingEnv) {
+            if (this.deps.environmentDirectorService.autoDirectEnvironmentWithAiDiagnostics) {
+              await this.deps.environmentDirectorService.autoDirectEnvironmentWithAiDiagnostics({
+                projectId,
+                useAi: true,
+                autoDownloadHdri: true,
+                autoApprove: config.mode === "full_automation"
+              });
+            } else {
+              this.deps.environmentDirectorService.generateEnvironmentBlueprint({ projectId });
+            }
+          }
         }
         const blenderEngine = config.blender.engine === "CYCLES" ? "CYCLES" : "BLENDER_EEVEE";
         await this.withBlenderPermit(config, () =>

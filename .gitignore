@@ -10,9 +10,12 @@ venv/
 dist-electron/
 dist-renderer/
 dist-release/
+dist-release-win/
 *.AppImage
 *.deb
 *.rpm
+*.exe
+*.blockmap
 *.tar.gz
 *.zip
 

@@ -8,6 +8,7 @@ import type {
   ThumbnailTextPlacement,
   ThumbnailTextTreatment
 } from "../../shared/domainTypes.js";
+import { escapeFfmpegFilterPath } from "../system/platform.js";
 import { probeMediaRaw } from "../video/ffprobeService.js";
 import { resolveFontFile } from "./types.js";
 
@@ -179,6 +180,8 @@ export async function composeThumbnailWithTypography(params: {
   const accentColor = hexToFfmpegColor(params.primaryColorHex, 1.0);
   const borderColor = hexToFfmpegColor(params.outlineColorHex, 1.0);
 
+  const escapedFontFile = escapeFfmpegFilterPath(fontFile);
+
   headlineLines.forEach((line, idx) => {
     const lineColor =
       params.textTreatment === "split_highlight" && idx === headlineLines.length - 1
@@ -186,7 +189,7 @@ export async function composeThumbnailWithTypography(params: {
         : textColor;
     const yPos = baseY + idx * lineGap;
     filters.push(
-      `drawtext=fontfile='${fontFile}':text='${escapeDrawtextText(line)}':` +
+      `drawtext=fontfile='${escapedFontFile}':text='${escapeDrawtextText(line)}':` +
         `fontsize=${fontSize}:fontcolor=${lineColor}:` +
         `borderw=${borderW}:bordercolor=${borderColor}:` +
         `shadowcolor=0x000000@0.75:shadowx=4:shadowy=4:` +
@@ -197,7 +200,7 @@ export async function composeThumbnailWithTypography(params: {
   if (subText) {
     const subY = baseY + headlineLines.length * lineGap + Math.round(subFontSize * 0.35);
     filters.push(
-      `drawtext=fontfile='${fontFile}':text='${escapeDrawtextText(subText)}':` +
+      `drawtext=fontfile='${escapedFontFile}':text='${escapeDrawtextText(subText)}':` +
         `fontsize=${subFontSize}:fontcolor=${accentColor}:` +
         `borderw=${Math.max(3, Math.round(borderW * 0.6))}:bordercolor=${borderColor}:` +
         `x=(w-text_w)/2:y=${subY}`
@@ -209,7 +212,7 @@ export async function composeThumbnailWithTypography(params: {
   if (brandLabel) {
     const badgeSize = Math.max(20, Math.round(width * 0.028));
     filters.push(
-      `drawtext=fontfile='${fontFile}':text='${escapeDrawtextText(brandLabel)}':` +
+      `drawtext=fontfile='${escapedFontFile}':text='${escapeDrawtextText(brandLabel)}':` +
         `fontsize=${badgeSize}:fontcolor=${textColor}:borderw=3:bordercolor=${borderColor}:` +
         `x=${Math.round(width * 0.06)}:y=${Math.round(height - badgeSize * 2.2)}`
     );

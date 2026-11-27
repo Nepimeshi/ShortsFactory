@@ -166,7 +166,8 @@ export class AcpClientCapabilitiesHost {
       cwd: cwdCheck.resolvedPath,
       env: cleanEnv,
       stdio: ["ignore", "pipe", "pipe"],
-      shell: false
+      shell: false,
+      windowsHide: true
     });
 
     let resolveExit!: (res: { exitCode: number | null; signal: string | null }) => void;
@@ -249,7 +250,11 @@ export class AcpClientCapabilitiesHost {
   killTerminal(params: acp.KillTerminalRequest): acp.KillTerminalResponse {
     const term = this.requireTerminal(params.terminalId);
     if (!term.exited) {
-      term.child.kill("SIGTERM");
+      if (process.platform === "win32") {
+        term.child.kill();
+      } else {
+        term.child.kill("SIGTERM");
+      }
     }
     return {};
   }
@@ -260,7 +265,11 @@ export class AcpClientCapabilitiesHost {
       return {};
     }
     if (!term.exited) {
-      term.child.kill("SIGTERM");
+      if (process.platform === "win32") {
+        term.child.kill();
+      } else {
+        term.child.kill("SIGTERM");
+      }
     }
     this.terminals.delete(params.terminalId);
     return {};
@@ -270,7 +279,11 @@ export class AcpClientCapabilitiesHost {
     for (const term of this.terminals.values()) {
       if (!term.exited) {
         try {
-          term.child.kill("SIGTERM");
+          if (process.platform === "win32") {
+            term.child.kill();
+          } else {
+            term.child.kill("SIGTERM");
+          }
         } catch {
           // ignore
         }

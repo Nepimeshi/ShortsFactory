@@ -1,0 +1,58 @@
+name: Windows Build & Verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Build Electron main, preload, and React renderer
+        run: npm run build
+
+      - name: Run Windows & cross-platform unit tests (no GPU, no paid APIs)
+        run: >
+          node --test
+          tests/windows-crossplatform.test.mjs
+          tests/environment-director.test.mjs
+          tests/character-animation-library.test.mjs
+          tests/database-and-projects.test.mjs
+          tests/workspace-guard.test.mjs
+          tests/phase2-validators.test.mjs
+          tests/phase8-youtube.test.mjs
+          tests/phase9-release-qa.test.mjs
+          tests/orchestrator.test.mjs
+          tests/multi-gpu.test.mjs
+
+      - name: Package Windows x64 NSIS installer and portable build
+        run: npm run package:win
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShortsFactory-windows-x64
+          path: |
+            dist-release-win/*.exe
+            dist-release-win/*.blockmap
+          if-no-files-found: error
+          retention-days: 14

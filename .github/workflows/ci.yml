@@ -32,6 +32,9 @@ jobs:
       - name: Run unit & mocked integration tests (no GPU, no paid APIs)
         run: >
           node --test
+          tests/windows-crossplatform.test.mjs
+          tests/environment-director.test.mjs
+          tests/character-animation-library.test.mjs
           tests/database-and-projects.test.mjs
           tests/workspace-guard.test.mjs
           tests/phase2-validators.test.mjs

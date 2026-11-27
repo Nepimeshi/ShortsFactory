@@ -49,7 +49,12 @@ interface ThumbnailStudioViewProps {
 }
 
 function thumbUrl(projectId: string, relPath: string, stamp?: string): string {
-  const encodedRel = relPath.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/");
+  const encodedRel = relPath
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "")
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
   return `sf-media://${encodeURIComponent(projectId)}/${encodedRel}${stamp ? `?v=${encodeURIComponent(stamp)}` : ""}`;
 }
 
@@ -359,7 +364,7 @@ export const ThumbnailStudioView: React.FC<ThumbnailStudioViewProps> = ({
             </button>
             {branding.logoPath && (
               <span className="badge mono badge-ok">
-                Logo: {branding.logoPath.split("/").pop()}
+                Logo: {branding.logoPath.split(/[/\\]/).pop()}
               </span>
             )}
           </div>

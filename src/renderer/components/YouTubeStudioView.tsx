@@ -503,7 +503,7 @@ export const YouTubeStudioView: React.FC<YouTubeStudioViewProps> = ({
                       {draft.thumbnailRelativePath && (
                         <img
                           alt="Selected thumbnail"
-                          src={`sf-media://${encodeURIComponent(draft.projectId)}/${draft.thumbnailRelativePath}`}
+                          src={`sf-media://${encodeURIComponent(draft.projectId)}/${draft.thumbnailRelativePath.replace(/\\/g, "/").replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")}`}
                           style={{
                             width: "100%",
                             maxHeight: 150,
@@ -662,7 +662,7 @@ export const YouTubeStudioView: React.FC<YouTubeStudioViewProps> = ({
                       {job.thumbnailRelativePath && (
                         <img
                           alt={job.title}
-                          src={`sf-media://${encodeURIComponent(job.projectId)}/${job.thumbnailRelativePath}`}
+                          src={`sf-media://${encodeURIComponent(job.projectId)}/${job.thumbnailRelativePath.replace(/\\/g, "/").replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")}`}
                           style={{ width: 48, height: 64, objectFit: "cover", borderRadius: 4 }}
                         />
                       )}

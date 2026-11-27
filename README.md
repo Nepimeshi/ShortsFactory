@@ -80,23 +80,23 @@ blender_engine/       # Modular Python 3 / Blender 5.3 scene builder, animator, 
 
 ## System Requirements
 
-### Required (Installed automatically by `./install.sh`)
-- **OS:** Linux (Arch / CachyOS / Ubuntu / Debian / Fedora)
+### Required
+- **OS:** Linux (Arch / CachyOS / Ubuntu / Debian / Fedora) **or** Windows 10 / Windows 11 (x64)
 - **Node.js:** v22 or newer (includes built-in `node:sqlite`) and `npm`
-- **Blender:** 5.x (headless 3D scene generation, CPU validation & rendering)
-- **FFmpeg & FFprobe:** video assembly, contact sheets & media validation
-- **Python 3:** local `.venv` and safe archive verification
+- **Blender:** 5.x (headless 3D scene generation, CPU validation & rendering — installed separately, not bundled)
+- **FFmpeg & FFprobe:** video assembly, contact sheets & media validation (installed separately, not bundled)
+- **Python 3:** optional local `.venv` and safe ZIP archive verification
 
 ### Optional (Not required to run the app)
-- **Google Antigravity CLI (`agy`):** for AI-powered idea, research, script, storyboard, and Animation Blueprint generation
-- **NVIDIA Proprietary Driver:** enables **NVIDIA OptiX** (RTX) or **NVIDIA CUDA** rendering (no separate CUDA Toolkit install required)
+- **Google Antigravity CLI (`agy` / `agy.exe`):** for AI-powered idea, research, script, storyboard, and Animation Blueprint generation via ACP (no Gemini API key required)
+- **NVIDIA Driver:** enables **NVIDIA OptiX** (RTX) or **NVIDIA CUDA** rendering (no separate CUDA Toolkit install required)
 - **AMD ROCm / HIP:** opt-in AMD GPU rendering (CPU remains the safe default)
 - **ElevenLabs / Google Cloud TTS:** hosted voice narration (manual audio import works without either)
 - **YouTube OAuth Client:** optional direct uploading (local export works without it)
 
 ---
 
-## Quick Start (One-Command Setup)
+## Quick Start — Linux (One-Command Setup)
 
 ```bash
 # 1. Make sure the installer is executable and run it
@@ -109,7 +109,59 @@ npm start
 
 > **Tip:** Run `./install.sh --check-only` first if you want to preview which dependencies are already installed without making any changes.
 
-### Manual Installation (Without `install.sh`)
+---
+
+## Quick Start — Windows 10 / 11 (x64)
+
+### 1. Install External Dependencies
+
+Shorts Factory does not bundle Blender, FFmpeg, or the Antigravity CLI. Install them separately:
+
+1. **Node.js 22+ (x64)** — Download from [nodejs.org](https://nodejs.org/) (needed only if running from source; not needed for packaged installers).
+2. **Blender 5.x (Windows x64)** — Download from [blender.org/download](https://www.blender.org/download/) (default install path `C:\Program Files\Blender Foundation\Blender 5.x\blender.exe` is auto-detected).
+3. **FFmpeg & FFprobe (Windows x64)** — Install via WinGet or download a Windows build:
+   ```powershell
+   winget install Gyan.FFmpeg
+   ```
+   Ensure `ffmpeg.exe` and `ffprobe.exe` are on your `PATH`, or select `ffmpeg.exe` in **Settings → Browse…**.
+4. **Google Antigravity CLI (`agy.exe`)** — Install with the official PowerShell command:
+   ```powershell
+   irm https://antigravity.google/cli/install.ps1 | iex
+   ```
+   Verify installation and sign in once before launching Shorts Factory:
+   ```powershell
+   & "$env:LOCALAPPDATA\agy\bin\agy.exe" --version
+   & "$env:LOCALAPPDATA\agy\bin\agy.exe" login
+   ```
+   Shorts Factory automatically detects `%LOCALAPPDATA%\agy\bin\agy.exe` and launches `agy.exe acp` over stdio using your authenticated CLI session (no Gemini API key needed).
+
+### 2. Run from Source or Install Packaged Windows Build
+
+**From source (PowerShell):**
+```powershell
+npm ci
+npm run typecheck
+npm run build
+npm start
+```
+
+**Windows Installer / Portable Build:**
+- Build locally on Windows with `npm run package:win` (outputs NSIS installer + portable `.exe` in `dist-release-win/`), **or**
+- Download build artifacts from the **Windows Build & Verification** GitHub Actions workflow (`.github/workflows/windows-build.yml`).
+
+### 3. First Launch & Windows Notes
+
+- Open **Settings** to verify detected paths for `agy.exe`, `blender.exe`, `ffmpeg.exe`, and your **Projects Storage Root** (use the **Browse…** buttons to select custom locations — paths with spaces, Unicode characters, and non-`C:` drives are supported).
+- **User Data & Projects:** Packaged Windows builds store SQLite data, logs, and encrypted credentials in `%APPDATA%\shortsfactory` (outside the installation folder) and default projects in `%USERPROFILE%\Documents\ShortsFactoryProjects`.
+- **Credential Storage:** TTS API keys and YouTube OAuth tokens are encrypted using **Windows DPAPI** via Electron `safeStorage` (`windows-dpapi`) — never stored as plaintext.
+- **GPU Backends:** **CPU** is the default. NVIDIA OptiX / CUDA and AMD HIP (opt-in) are probed directly through Blender Cycles; Shorts Factory never auto-installs GPU drivers or auto-enables HIP.
+- **Known Windows Limitations:**
+  - Builds produced by GitHub Actions are **unsigned** (no code-signing certificate), so Windows SmartScreen may show an "Unknown publisher" prompt on first run.
+  - Windows packaging and full live runtime verification (Blender/FFmpeg/Antigravity CLI) must be executed on Windows 10/11 x64 or the `windows-latest` CI runner.
+
+---
+
+### Manual Installation (Linux Without `install.sh`)
 
 ```bash
 # Install Node.js dependencies using the lockfile
@@ -133,8 +185,11 @@ New to Shorts Factory? Read **[docs/FIRST_TIME_GUIDE.md](docs/FIRST_TIME_GUIDE.m
 # Run automated tests (CPU-only / mocked external APIs)
 npm test
 
-# Build a Linux release package
+# Build a Linux release package (on Linux)
 npm run package:linux
+
+# Build a Windows x64 NSIS installer + portable executable (on Windows)
+npm run package:win
 ```
 
 ---

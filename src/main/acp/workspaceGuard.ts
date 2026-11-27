@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isPathInsideRoot } from "../system/platform.js";
 
 export interface PathSafetyCheck {
   allowed: boolean;
@@ -16,8 +17,12 @@ const DESTRUCTIVE_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\bchmod\b|\bchown\b/i, label: "Filesystem permission or ownership modification" },
   { pattern: /\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f|push\s+--force)/i, label: "Destructive Git operation" },
   { pattern: /\bsudo\b|\bsu\b/i, label: "Privilege escalation command" },
-  { pattern: /\bkill\b|\bpkill\b|\bkillall\b/i, label: "Process termination command" },
-  { pattern: /\bcurl\b.*\|\s*(sh|bash)|\bwget\b.*\|\s*(sh|bash)/i, label: "Remote script pipe execution" }
+  { pattern: /\bkill\b|\bpkill\b|\bkillall\b|\btaskkill\b/i, label: "Process termination command" },
+  { pattern: /\b(del|erase)\s+\/[a-z]*[sfq]/i, label: "Windows recursive or forced file deletion (del)" },
+  { pattern: /\b(rmdir|rd)\s+\/[a-z]*[sq]/i, label: "Windows directory deletion (rmdir /s)" },
+  { pattern: /\bRemove-Item\b.*(-Recurse|-Force)/i, label: "PowerShell recursive or forced deletion (Remove-Item)" },
+  { pattern: /\bformat\s+[a-zA-Z]:|\bdiskpart\b|\bicacls\b|\btakeown\b/i, label: "Windows disk or ACL modification command" },
+  { pattern: /\bcurl\b.*\|\s*(sh|bash)|\bwget\b.*\|\s*(sh|bash)|\birm\b.*\|\s*iex/i, label: "Remote script pipe execution" }
 ];
 
 function resolveWithExistingAncestor(targetPath: string): string {
@@ -80,10 +85,9 @@ export function checkWorkspacePath(
     .filter((root) => Boolean(root))
     .map((root) => resolveWithExistingAncestor(root));
 
-  const insideWorkspace = resolvedRoots.some((root) => {
-    const rel = path.relative(root, resolvedPath);
-    return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-  });
+  const insideWorkspace = resolvedRoots.some((root) =>
+    isPathInsideRoot(resolvedPath, root)
+  );
 
   if (!insideWorkspace) {
     return {

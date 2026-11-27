@@ -25,6 +25,7 @@ import { buildJsonRepairPrompt } from "../content/prompts.js";
 import type { ShortsDatabase } from "../db/database.js";
 import type { AppLogger } from "../logging/logger.js";
 import type { ProjectManager } from "../projects/projectManager.js";
+import { terminateChildProcess } from "../system/platform.js";
 import { probeMediaRaw, resolveFfmpegExecutable, resolveFfprobeExecutable } from "../video/ffprobeService.js";
 import {
   buildThumbnailConceptPrompt,
@@ -827,21 +828,7 @@ export class ThumbnailMetadataService {
     if (!this.activeChild) return;
     this.cancelRequested = true;
     const child = this.activeChild;
-    child.kill("SIGTERM");
-    await new Promise<void>((resolve) => {
-      const t = setTimeout(() => {
-        try {
-          if (child.exitCode === null) child.kill("SIGKILL");
-        } catch {
-          // ignore
-        }
-        resolve();
-      }, 1000);
-      child.once("exit", () => {
-        clearTimeout(t);
-        resolve();
-      });
-    });
+    await terminateChildProcess(child, { graceMs: 1000 });
   }
 
   private persistYoutubeMetadata(
@@ -882,7 +869,9 @@ export class ThumbnailMetadataService {
     return new Promise<void>((resolve, reject) => {
       const child = spawn(blenderPath, args, {
         cwd: this.workspaceRoot,
-        stdio: ["ignore", "pipe", "pipe"]
+        stdio: ["ignore", "pipe", "pipe"],
+        shell: false,
+        windowsHide: true
       });
       this.activeChild = child;
       let errBuf = "";

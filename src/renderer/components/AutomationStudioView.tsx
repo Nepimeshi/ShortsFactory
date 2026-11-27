@@ -1127,14 +1127,14 @@ export const AutomationStudioView: React.FC<AutomationStudioViewProps> = ({
                 {item.thumbnailJpgRelativePath && (
                   <img
                     alt={item.title}
-                    src={`sf-media://${encodeURIComponent(item.projectId)}/${item.thumbnailJpgRelativePath}`}
+                    src={`sf-media://${encodeURIComponent(item.projectId)}/${item.thumbnailJpgRelativePath.replace(/\\/g, "/").replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")}`}
                     style={{ width: "100%", borderRadius: 6, maxHeight: 170, objectFit: "cover" }}
                   />
                 )}
                 {item.videoRelativePath && (
                   <video
                     controls
-                    src={`sf-media://${encodeURIComponent(item.projectId)}/${item.videoRelativePath}`}
+                    src={`sf-media://${encodeURIComponent(item.projectId)}/${item.videoRelativePath.replace(/\\/g, "/").replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/")}`}
                     style={{ width: "100%", borderRadius: 6, maxHeight: 220, background: "#000" }}
                   />
                 )}

@@ -16,6 +16,7 @@ import type {
 import type { ShortsDatabase } from "../db/database.js";
 import type { AppLogger } from "../logging/logger.js";
 import type { ProjectManager } from "../projects/projectManager.js";
+import { terminateChildProcess } from "../system/platform.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -247,7 +248,7 @@ export class AnimationInspectionService {
   async cancelActiveJob(): Promise<void> {
     this.cancelRequested = true;
     if (this.activeChild && !this.activeChild.killed) {
-      this.activeChild.kill("SIGTERM");
+      await terminateChildProcess(this.activeChild, { graceMs: 1200 });
     }
     if (this.jobState.status === "running") {
       this.updateJobState({
@@ -1030,7 +1031,9 @@ export class AnimationInspectionService {
           ...process.env,
           SF_DISABLE_GPU_HIP: "1"
         },
-        stdio: ["ignore", "pipe", "pipe"]
+        stdio: ["ignore", "pipe", "pipe"],
+        shell: false,
+        windowsHide: true
       });
       this.activeChild = child;
       let stderr = "";

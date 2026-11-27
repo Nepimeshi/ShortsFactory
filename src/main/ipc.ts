@@ -45,6 +45,7 @@ import type { AssetLibraryService } from "./assets/assetLibraryService.js";
 import type { BlenderService } from "./blender/blenderService.js";
 import type { AiContentService } from "./content/aiContentService.js";
 import type { ShortsDatabase } from "./db/database.js";
+import type { EnvironmentDirectorService } from "./environment/environmentDirectorService.js";
 import type { AnimationInspectionService } from "./inspection/animationInspectionService.js";
 import type { AppLogger } from "./logging/logger.js";
 import type { ProjectManager } from "./projects/projectManager.js";
@@ -107,6 +108,7 @@ export interface IpcRuntimeContext {
   youtubeService: YoutubePublisherService;
   assetLibraryService: AssetLibraryService;
   animationInspectionService: AnimationInspectionService;
+  environmentDirectorService: EnvironmentDirectorService;
   probeEnv: () => Promise<EnvironmentStatus>;
   getActiveProjectId: () => string | null;
   setActiveProjectId: (id: string | null) => void;
@@ -225,6 +227,34 @@ export function registerIpcHandlers(ctx: IpcRuntimeContext): void {
     const updated = ctx.db.updateSettings(partial);
     ctx.logger.info("settings", "Updated application settings", partial);
     return updated;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_BROWSE_PATH, async (_event, raw) => {
+    const body = assertRecord(raw, "browseSettingPath");
+    const kind = body.kind === "directory" ? "directory" : "file";
+    const title = optionalString(body.title, 128) ?? (kind === "directory" ? "Select Directory" : "Select Executable");
+    const defaultPath = optionalString(body.defaultPath, 512);
+    const win = ctx.getWindow();
+    const filters =
+      kind === "file" && process.platform === "win32"
+        ? [
+            { name: "Executables", extensions: ["exe", "cmd", "bat"] },
+            { name: "All Files", extensions: ["*"] }
+          ]
+        : undefined;
+    const dialogOpts: Electron.OpenDialogOptions = {
+      title,
+      defaultPath: defaultPath && fs.existsSync(defaultPath) ? defaultPath : undefined,
+      properties: kind === "directory" ? ["openDirectory", "createDirectory"] : ["openFile"],
+      filters
+    };
+    const picker = win
+      ? await dialog.showOpenDialog(win, dialogOpts)
+      : await dialog.showOpenDialog(dialogOpts);
+    if (picker.canceled || picker.filePaths.length === 0) {
+      return null;
+    }
+    return picker.filePaths[0] ?? null;
   });
 
   ipcMain.handle(IPC_CHANNELS.ACP_CONNECT, async () => {
@@ -1292,6 +1322,34 @@ export function registerIpcHandlers(ctx: IpcRuntimeContext): void {
     return ctx.assetLibraryService.retryValidation(localAssetId);
   });
 
+  ipcMain.handle(IPC_CHANNELS.ASSET_IMPORT_LOCAL, async (_event, raw) => {
+    const body = raw ? assertRecord(raw, "importLocalCharacterOrAnimation") : {};
+    const projectId =
+      body.projectId === null || body.projectId === undefined
+        ? null
+        : assertNonEmptyString(body.projectId, "projectId", 128);
+    const win = ctx.getWindow();
+    const dialogOpts: Electron.OpenDialogOptions = {
+      title: "Import Local Character or Animation (Mixamo FBX / GLB)",
+      properties: ["openFile"],
+      filters: [
+        { name: "3D Characters & Animations", extensions: ["fbx", "glb", "gltf", "blend"] },
+        { name: "All Files", extensions: ["*"] }
+      ]
+    };
+    const picker = win
+      ? await dialog.showOpenDialog(win, dialogOpts)
+      : await dialog.showOpenDialog(dialogOpts);
+    if (picker.canceled || picker.filePaths.length === 0) {
+      return null;
+    }
+    return ctx.assetLibraryService.importLocalCharacterOrAnimation({
+      filePath: picker.filePaths[0]!,
+      projectId,
+      assetType: optionalString(body.assetType, 32) as never
+    });
+  });
+
   ipcMain.handle(IPC_CHANNELS.ASSET_OPEN_FOLDER, async (_event, rawId) => {
     const localAssetId = assertNonEmptyString(rawId, "localAssetId", 128);
     const asset = ctx.db.getLocalAssetById(localAssetId);
@@ -1423,6 +1481,71 @@ export function registerIpcHandlers(ctx: IpcRuntimeContext): void {
   ipcMain.handle(IPC_CHANNELS.LOGS_LIST, async (_event, rawLimit) => {
     const limit = typeof rawLimit === "number" && rawLimit > 0 && rawLimit <= 1000 ? rawLimit : 200;
     return ctx.db.listAppLogs(limit);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ENV_DIRECTOR_LIST_PRESETS, async () => {
+    return ctx.environmentDirectorService.listPresets();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ENV_DIRECTOR_GET_BLUEPRINT, async (_event, raw) => {
+    const body = assertRecord(raw, "getEnvironmentBlueprint");
+    const projectId = assertNonEmptyString(body.projectId, "projectId", 128);
+    return ctx.environmentDirectorService.getEnvironmentBlueprint(projectId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ENV_DIRECTOR_GENERATE, async (_event, raw) => {
+    const body = assertRecord(raw, "generateEnvironmentBlueprint");
+    const projectId = assertNonEmptyString(body.projectId, "projectId", 128);
+    return ctx.environmentDirectorService.generateEnvironmentBlueprint({
+      projectId,
+      defaultPresetId: optionalString(body.defaultPresetId, 64) as never,
+      constructionMethod: optionalString(body.constructionMethod, 32) as never,
+      styleParams: (body.styleParams as Record<string, unknown> | undefined) as never,
+      autoGenerateEnabled:
+        typeof body.autoGenerateEnabled === "boolean" ? body.autoGenerateEnabled : undefined
+    });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ENV_DIRECTOR_SAVE, async (_event, raw) => {
+    const body = assertRecord(raw, "saveEnvironmentBlueprint");
+    const projectId = assertNonEmptyString(body.projectId, "projectId", 128);
+    if (!body.doc || typeof body.doc !== "object") {
+      throw new Error("Environment Blueprint document is required.");
+    }
+    return ctx.environmentDirectorService.saveEnvironmentBlueprint(projectId, body.doc as never);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ENV_DIRECTOR_APPROVE, async (_event, raw) => {
+    const body = assertRecord(raw, "approveEnvironmentBlueprint");
+    const projectId = assertNonEmptyString(body.projectId, "projectId", 128);
+    const approved = Boolean(body.approved);
+    return ctx.environmentDirectorService.approveEnvironmentBlueprint(projectId, approved);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ENV_DIRECTOR_REGENERATE_SHOT, async (_event, raw) => {
+    const body = assertRecord(raw, "regenerateShotEnvironment");
+    const projectId = assertNonEmptyString(body.projectId, "projectId", 128);
+    const sceneNumber = Number(body.sceneNumber);
+    if (!Number.isInteger(sceneNumber) || sceneNumber < 1) {
+      throw new Error("Invalid sceneNumber.");
+    }
+    return ctx.environmentDirectorService.regenerateShotEnvironment({
+      projectId,
+      sceneNumber,
+      presetId: optionalString(body.presetId, 64) as never,
+      constructionMethod: optionalString(body.constructionMethod, 32) as never
+    });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ENV_DIRECTOR_AUTO_DIRECT, async (_event, raw) => {
+    const body = assertRecord(raw, "autoDirectEnvironmentWithAi");
+    const projectId = assertNonEmptyString(body.projectId, "projectId", 128);
+    return ctx.environmentDirectorService.autoDirectEnvironmentWithAiDiagnostics({
+      projectId,
+      useAi: typeof body.useAi === "boolean" ? body.useAi : true,
+      autoDownloadHdri: typeof body.autoDownloadHdri === "boolean" ? body.autoDownloadHdri : true,
+      autoApprove: typeof body.autoApprove === "boolean" ? body.autoApprove : false
+    });
   });
 
   ipcMain.handle(IPC_CHANNELS.PERMISSION_LOGS_LIST, async (_event, rawLimit) => {

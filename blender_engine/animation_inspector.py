@@ -651,6 +651,155 @@ def inspect_scene(args: argparse.Namespace) -> dict:
                 if out_png.exists():
                     keyframe_paths.append(str(out_png))
 
+        # --- 4. ENVIRONMENT & BACKGROUND QUALITY INSPECTION ---
+        env_bp = pkg.get("environmentBlueprint") if isinstance(pkg, dict) else None
+        env_shot = None
+        if isinstance(env_bp, dict):
+            for es in env_bp.get("shots") or []:
+                if isinstance(es, dict) and int(es.get("sceneNumber", -1)) == snum:
+                    env_shot = es
+                    break
+        intentional_dark = bool((env_shot or {}).get("intentionalDarkScene", False))
+        transparent_intended = bool((env_shot or {}).get("transparentBackground", False))
+
+        # Check World shader presence & strength (enforced strictly when Environment Blueprint is present)
+        world = scene.world
+        bg_node = None
+        if world and world.use_nodes and world.node_tree:
+            for n in world.node_tree.nodes:
+                if n.type == "BACKGROUND":
+                    bg_node = n
+                    break
+        if env_shot is not None:
+            if world is None or bg_node is None:
+                issues.append(
+                    _make_issue(
+                        next_id(sid),
+                        "MISSING_WORLD_BACKGROUND",
+                        "environment",
+                        "critical",
+                        0.96,
+                        f"Shot {sid} has no configured Blender World Background shader.",
+                        "Restore Environment Director gradient dome World shader.",
+                        evidence_frame=mid,
+                        repairable=True,
+                        repair_action_type="restore_environment_world",
+                    )
+                )
+            else:
+                strength = float(bg_node.inputs[1].default_value)
+                col_in = bg_node.inputs[0]
+                # If Background Color is not linked to a gradient/HDRI node and is near-black, flag it
+                if not col_in.is_linked:
+                    c = col_in.default_value
+                    lum = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) * strength
+                    if lum < (0.008 if intentional_dark else 0.02):
+                        issues.append(
+                            _make_issue(
+                                next_id(sid),
+                                "ACCIDENTAL_BLACK_WORLD_BACKGROUND",
+                                "environment",
+                                "critical",
+                                0.94,
+                                f"Shot {sid} World Background is effectively pure black (linear luma={lum:.4f}).",
+                                "Restore Environment Director gradient dome World shader.",
+                                evidence_frame=mid,
+                                repairable=True,
+                                repair_action_type="restore_environment_world",
+                            )
+                        )
+
+        # Check unintentional film_transparent
+        if scene.render.film_transparent and not transparent_intended:
+            issues.append(
+                _make_issue(
+                    next_id(sid),
+                    "UNINTENDED_TRANSPARENT_FILM",
+                    "environment",
+                    "critical",
+                    0.95,
+                    f"Shot {sid} has film_transparent=True without transparentBackground enabled; MP4 export would flatten to black.",
+                    "Disable film_transparent and restore visible Environment World.",
+                    evidence_frame=mid,
+                    repairable=True,
+                    repair_action_type="restore_environment_world",
+                )
+            )
+
+        # Check broken HDRI reference if specified
+        hdri_ref = ((env_shot or {}).get("worldShader") or {}).get("hdriPath")
+        if isinstance(hdri_ref, str) and hdri_ref.strip() and not os.path.isfile(hdri_ref.strip()):
+            issues.append(
+                _make_issue(
+                    next_id(sid),
+                    "BROKEN_HDRI_REFERENCE",
+                    "environment",
+                    "warning",
+                    0.95,
+                    f"Shot {sid} references missing HDRI file '{hdri_ref}'.",
+                    "Restore procedural gradient World shader or pick a valid HDRI.",
+                    evidence_frame=mid,
+                    repairable=True,
+                    repair_action_type="restore_environment_world",
+                )
+            )
+
+        # Check procedural environment geometry presence
+        env_col = bpy.data.collections.get("Environments")
+        env_scene_col = bpy.data.collections.get(f"Env_Scene_{snum}")
+        if env_shot is not None and (env_col is None or env_scene_col is None or len(env_scene_col.objects) == 0):
+            issues.append(
+                _make_issue(
+                    next_id(sid),
+                    "MISSING_ENVIRONMENT_GEOMETRY",
+                    "environment",
+                    "critical",
+                    0.92,
+                    f"Shot {sid} has an Environment Blueprint but no environment geometry in Env_Scene_{snum}.",
+                    "Generate missing procedural environment geometry for this shot.",
+                    evidence_frame=mid,
+                    repairable=True,
+                    repair_action_type="generate_procedural_environment",
+                )
+            )
+
+        # Analyze actual rendered mid-frame PNG for accidental black void when Environment Blueprint is configured
+        if env_shot is not None and keyframe_paths and not transparent_intended:
+            mid_png = keyframe_paths[min(1, len(keyframe_paths) - 1)]
+            try:
+                img = bpy.data.images.load(mid_png, check_existing=False)
+                px = img.pixels[:]
+                total_s = max(1, len(px) // 16)
+                near_black = 0
+                luma_sum = 0.0
+                for idx_p in range(0, len(px), 16):
+                    r, g, b = px[idx_p], px[idx_p + 1], px[idx_p + 2]
+                    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    luma_sum += lum
+                    if lum < 0.025:
+                        near_black += 1
+                black_ratio = near_black / total_s
+                mean_lum = luma_sum / total_s
+                bpy.data.images.remove(img)
+                threshold = 0.88 if intentional_dark else 0.58
+                if black_ratio > threshold and mean_lum < (0.04 if intentional_dark else 0.08):
+                    issues.append(
+                        _make_issue(
+                            next_id(sid),
+                            "RENDERED_BLACK_BACKGROUND_VOID",
+                            "environment",
+                            "critical",
+                            0.91,
+                            f"Rendered preview for shot {sid} is {black_ratio * 100:.1f}% near-black (mean luma={mean_lum:.3f}).",
+                            "Restore Environment Director world shader and procedural environment geometry.",
+                            evidence_frame=mid,
+                            repairable=True,
+                            repair_action_type="restore_environment_world",
+                        )
+                    )
+            except Exception:
+                pass
+
         critical_count = sum(1 for i in issues if i["severity"] == "critical")
         warning_count = sum(1 for i in issues if i["severity"] == "warning")
         status = "FAIL" if critical_count > 0 else ("WARNING" if warning_count > 0 else "PASS")
@@ -802,6 +951,41 @@ def apply_safe_repair(args: argparse.Namespace) -> dict:
                     slot.material = fallback
             applied = True
             notes = f"Assigned fallback Principled BSDF material to empty slots on '{target_name}'."
+
+    elif action_type == "restore_environment_world":
+        from blender_engine.environment_builder import setup_environment_world
+        prod_data = None
+        if args.production and os.path.isfile(args.production):
+            with open(args.production, "r", encoding="utf-8") as f:
+                prod_data = json.load(f)
+        env_bp = prod_data.get("environmentBlueprint") if isinstance(prod_data, dict) else None
+        style_bible = prod_data.get("visualStyleBible") if isinstance(prod_data, dict) else None
+        setup_environment_world(env_bp if isinstance(env_bp, dict) else None, style_bible if isinstance(style_bible, dict) else None)
+        applied = True
+        notes = "Restored Environment Director gradient World shader and disabled unintended film_transparent."
+
+    elif action_type == "generate_procedural_environment":
+        from blender_engine.environment_builder import build_environments_for_scenes, setup_environment_world
+        from blender_engine.timeline import validate_and_build_timings
+        prod_data = None
+        if args.production and os.path.isfile(args.production):
+            with open(args.production, "r", encoding="utf-8") as f:
+                prod_data = json.load(f)
+        if isinstance(prod_data, dict):
+            env_bp = prod_data.get("environmentBlueprint")
+            setup_environment_world(env_bp if isinstance(env_bp, dict) else None, prod_data.get("visualStyleBible"))
+            timings, max_f, _ = validate_and_build_timings(
+                prod_data.get("animationTimings", []),
+                prod_data.get("sceneDescriptions", []),
+                fps=int((prod_data.get("renderingSettings") or {}).get("fps", 30)),
+            )
+            cam_specs = prod_data.get("cameraInstructions", [])
+            lookat_by = {int(c["sceneNumber"]): tuple(float(v) for v in c["lookAt"]) for c in cam_specs}
+            campos_by = {int(c["sceneNumber"]): tuple(float(v) for v in c["startPosition"]) for c in cam_specs}
+            lights_col = bpy.data.collections.get("Lights") or bpy.context.scene.collection
+            res = build_environments_for_scenes(env_bp, timings, lookat_by, campos_by, max_f, lights_col)
+            applied = bool(res.get("enabled"))
+            notes = f"Generated procedural environment geometry ({res.get('objectsCreated', 0)} objects, {res.get('lightsCreated', 0)} lights)."
 
     out_path = args.output_blend or args.blend
     bpy.ops.wm.save_as_mainfile(filepath=out_path)

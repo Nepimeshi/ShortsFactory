@@ -58,6 +58,15 @@ const IPC_CHANNELS: typeof SHARED_IPC_CHANNELS = {
   ENV_PROBE: "env:probe",
   SETTINGS_GET: "settings:get",
   SETTINGS_UPDATE: "settings:update",
+  SETTINGS_BROWSE_PATH: "settings:browse-path",
+
+  ENV_DIRECTOR_LIST_PRESETS: "env-director:list-presets",
+  ENV_DIRECTOR_GET_BLUEPRINT: "env-director:get-blueprint",
+  ENV_DIRECTOR_GENERATE: "env-director:generate",
+  ENV_DIRECTOR_SAVE: "env-director:save",
+  ENV_DIRECTOR_APPROVE: "env-director:approve",
+  ENV_DIRECTOR_REGENERATE_SHOT: "env-director:regenerate-shot",
+  ENV_DIRECTOR_AUTO_DIRECT: "env-director:auto-direct",
 
   ACP_CONNECT: "acp:connect",
   ACP_DISCONNECT: "acp:disconnect",
@@ -195,6 +204,7 @@ const IPC_CHANNELS: typeof SHARED_IPC_CHANNELS = {
   ASSET_TOGGLE_FAVORITE: "asset:toggle-favorite",
   ASSET_REMOVE: "asset:remove",
   ASSET_RETRY_VALIDATION: "asset:retry-validation",
+  ASSET_IMPORT_LOCAL: "asset:import-local",
   ASSET_OPEN_FOLDER: "asset:open-folder",
 
   INSPECTION_GET_SUMMARY: "inspection:get-summary",
@@ -250,6 +260,22 @@ const api: ShortsFactoryBridge = {
   getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
   updateSettings: (partial: Partial<AppSettings>) =>
     ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_UPDATE, partial),
+  browseSettingPath: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_BROWSE_PATH, input),
+
+  listEnvironmentPresets: () => ipcRenderer.invoke(IPC_CHANNELS.ENV_DIRECTOR_LIST_PRESETS),
+  getEnvironmentBlueprint: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ENV_DIRECTOR_GET_BLUEPRINT, { projectId }),
+  generateEnvironmentBlueprint: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ENV_DIRECTOR_GENERATE, input),
+  saveEnvironmentBlueprint: (projectId, doc) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ENV_DIRECTOR_SAVE, { projectId, doc }),
+  approveEnvironmentBlueprint: (projectId, approved) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ENV_DIRECTOR_APPROVE, { projectId, approved }),
+  regenerateShotEnvironment: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ENV_DIRECTOR_REGENERATE_SHOT, input),
+  autoDirectEnvironmentWithAi: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ENV_DIRECTOR_AUTO_DIRECT, input),
 
   connectAcp: () => ipcRenderer.invoke(IPC_CHANNELS.ACP_CONNECT),
   disconnectAcp: () => ipcRenderer.invoke(IPC_CHANNELS.ACP_DISCONNECT),
@@ -526,6 +552,8 @@ const api: ShortsFactoryBridge = {
     ipcRenderer.invoke(IPC_CHANNELS.ASSET_REMOVE, localAssetId),
   retryLocalAssetValidation: (localAssetId: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.ASSET_RETRY_VALIDATION, localAssetId),
+  importLocalCharacterOrAnimation: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.ASSET_IMPORT_LOCAL, input),
   openLocalAssetFolder: (localAssetId: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.ASSET_OPEN_FOLDER, localAssetId),
 

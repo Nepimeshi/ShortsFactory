@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { YoutubeOAuthConfigStatus } from "../../shared/domainTypes.js";
 import type { AppLogger } from "../logging/logger.js";
+import { formatSafeStorageBackendName } from "../system/platform.js";
 import type { SafeStorageLike } from "../tts/credentialStore.js";
 import type { YoutubeOAuthClientCredentials, YoutubeOAuthTokens } from "./types.js";
 
@@ -92,13 +93,15 @@ export class YoutubeCredentialStore {
   }
 
   getStorageBackendName(): string {
-    if (!this.isPersistentEncryptionAvailable()) {
+    const persistent = this.isPersistentEncryptionAvailable();
+    if (!persistent) {
       return "session-only";
     }
     try {
-      return this.safeStorageImpl?.getSelectedStorageBackend?.() || "os-safeStorage";
+      const raw = this.safeStorageImpl?.getSelectedStorageBackend?.();
+      return formatSafeStorageBackendName(raw, true, "session-only");
     } catch {
-      return "os-safeStorage";
+      return formatSafeStorageBackendName(null, true, "session-only");
     }
   }
 

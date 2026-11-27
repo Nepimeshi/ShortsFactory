@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { AppSettings, EnvironmentStatus, ToolBinaryStatus } from "../../shared/domainTypes.js";
+import { resolveDefaultPythonPath } from "./platform.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -43,6 +44,7 @@ async function probeBinary(
 
     const { stdout, stderr } = await execFileAsync(binaryPath, args, {
       timeout: 5000,
+      windowsHide: true,
       env: sanitizeEnv ? stripApiKeys(process.env) : process.env
     });
 
@@ -69,7 +71,7 @@ export async function probeEnvironment(
   settings: AppSettings,
   workspaceRoot: string
 ): Promise<EnvironmentStatus> {
-  const pythonVenvPath = path.join(workspaceRoot, ".venv", "bin", "python");
+  const pythonVenvPath = resolveDefaultPythonPath(workspaceRoot);
 
   const [antigravityCli, blender, ffmpeg, pythonVenv] = await Promise.all([
     probeBinary(

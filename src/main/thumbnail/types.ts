@@ -80,11 +80,36 @@ export function getDimensionsForPreset(preset: ThumbnailAspectPreset): {
   };
 }
 
+function getWindowsFontsDir(): string {
+  const windir = process.env.WINDIR || process.env.SystemRoot || "C:\\Windows";
+  return `${windir}\\Fonts`;
+}
+
 const FONT_FILE_CANDIDATES: Record<ThumbnailFontFamily, string[]> = {
-  "DejaVu Sans Bold": ["/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
-  "Noto Sans Bold": ["/usr/share/fonts/noto/NotoSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"],
-  "DejaVu Serif Bold": ["/usr/share/fonts/TTF/DejaVuSerif-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"],
-  "DejaVu Sans Mono Bold": ["/usr/share/fonts/TTF/DejaVuSansMono-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"]
+  "DejaVu Sans Bold": [
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    `${getWindowsFontsDir()}\\segoeuib.ttf`,
+    `${getWindowsFontsDir()}\\arialbd.ttf`
+  ],
+  "Noto Sans Bold": [
+    "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    `${getWindowsFontsDir()}\\segoeuib.ttf`,
+    `${getWindowsFontsDir()}\\arialbd.ttf`
+  ],
+  "DejaVu Serif Bold": [
+    "/usr/share/fonts/TTF/DejaVuSerif-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    `${getWindowsFontsDir()}\\georgiab.ttf`,
+    `${getWindowsFontsDir()}\\timesbd.ttf`
+  ],
+  "DejaVu Sans Mono Bold": [
+    "/usr/share/fonts/TTF/DejaVuSansMono-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    `${getWindowsFontsDir()}\\consolab.ttf`,
+    `${getWindowsFontsDir()}\\courbd.ttf`
+  ]
 };
 
 export function resolveFontFile(family: ThumbnailFontFamily): string {

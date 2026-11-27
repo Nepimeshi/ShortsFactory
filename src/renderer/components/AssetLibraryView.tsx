@@ -61,7 +61,9 @@ const CATEGORIES: Array<{ id: AssetLibraryCategory | "all"; label: string }> = [
 const PROVIDERS: Array<{ id: AssetProviderId; name: string }> = [
   { id: "shep3d", name: "3D Asset Server" },
   { id: "polyhaven", name: "Poly Haven" },
-  { id: "grab3d", name: "Grab3D" }
+  { id: "grab3d", name: "Grab3D" },
+  { id: "gobkit", name: "Gobkit (CC0 Rigged/Animated)" },
+  { id: "3dvalley", name: "3D Valley (CC0)" }
 ];
 
 function formatBytes(bytes: number): string {
@@ -97,10 +99,16 @@ export const AssetLibraryView: React.FC<AssetLibraryViewProps> = ({
   const [selectedProviders, setSelectedProviders] = useState<AssetProviderId[]>([
     "shep3d",
     "polyhaven",
-    "grab3d"
+    "grab3d",
+    "gobkit"
   ]);
   const [category, setCategory] = useState<AssetLibraryCategory | "all">("all");
-  const [assetType, setAssetType] = useState<"model" | "hdri" | "material" | "all">("model");
+  const [assetType, setAssetType] = useState<
+    "model" | "character_rigged" | "character_animated" | "animation_clip" | "hdri" | "material" | "all"
+  >("all");
+  const [riggedOnly, setRiggedOnly] = useState(false);
+  const [animatedOnly, setAnimatedOnly] = useState(false);
+  const [actionQuery, setActionQuery] = useState("");
   const [allowCcByOverride, setAllowCcByOverride] = useState<boolean>(
     Boolean(state?.allowCcBy)
   );
@@ -132,10 +140,13 @@ export const AssetLibraryView: React.FC<AssetLibraryViewProps> = ({
     setBusyKey("search");
     try {
       const res = await onSearchRemote({
-        query: query.trim() || "chair",
+        query: query.trim() || (riggedOnly || animatedOnly ? "character" : "chair"),
         providers: selectedProviders,
         category,
         assetType,
+        riggedOnly,
+        animatedOnly,
+        actionQuery: actionQuery.trim() || undefined,
         allowCcBy: allowCcByOverride,
         limit: 18
       });
@@ -400,20 +411,67 @@ export const AssetLibraryView: React.FC<AssetLibraryViewProps> = ({
                 className="select"
                 value={assetType}
                 onChange={(e) =>
-                  setAssetType(e.target.value as "model" | "hdri" | "material" | "all")
+                  setAssetType(
+                    e.target.value as
+                      | "model"
+                      | "character_rigged"
+                      | "character_animated"
+                      | "animation_clip"
+                      | "hdri"
+                      | "material"
+                      | "all"
+                  )
                 }
               >
-                <option value="model">3D Models</option>
-                <option value="hdri">HDRIs (Poly Haven)</option>
+                <option value="all">All Asset Types</option>
+                <option value="character_animated">Animated Characters</option>
+                <option value="character_rigged">Rigged Characters</option>
+                <option value="animation_clip">Animation Clips</option>
+                <option value="model">3D Models &amp; Props</option>
+                <option value="hdri">HDRI Environment Maps</option>
                 <option value="material">Materials / Textures</option>
-                <option value="all">All Types</option>
               </select>
+              <input
+                className="input"
+                style={{ maxWidth: 170 }}
+                placeholder="Action (idle, walk, attack...)"
+                value={actionQuery}
+                onChange={(e) => setActionQuery(e.target.value)}
+              />
               <button
                 type="submit"
                 className="btn btn-primary"
                 disabled={busyKey !== null}
               >
                 {busyKey === "search" ? "Searching..." : "Search Providers"}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={busyKey !== null}
+                onClick={async () => {
+                  setError(null);
+                  setNotice(null);
+                  setBusyKey("import-local");
+                  try {
+                    const imported = await window.shortsFactory.importLocalCharacterOrAnimation({
+                      projectId: activeProject?.id ?? null
+                    });
+                    if (imported) {
+                      await onRefreshState();
+                      setTab("local");
+                      setNotice(
+                        `Imported "${imported.name}" (${imported.skeleton?.boneCount ?? 0} bones, ${imported.animations?.length ?? 0} animation clip(s)).`
+                      );
+                    }
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : String(err));
+                  } finally {
+                    setBusyKey(null);
+                  }
+                }}
+              >
+                Import Mixamo FBX / Local
               </button>
             </div>
 
@@ -431,6 +489,22 @@ export const AssetLibraryView: React.FC<AssetLibraryViewProps> = ({
                   </label>
                 ))}
               </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={riggedOnly}
+                  onChange={(e) => setRiggedOnly(e.target.checked)}
+                />
+                <span>Rigged Only</span>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={animatedOnly}
+                  onChange={(e) => setAnimatedOnly(e.target.checked)}
+                />
+                <span>Animated Only</span>
+              </label>
               <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                 <input
                   type="checkbox"

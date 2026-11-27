@@ -20,6 +20,12 @@ REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
+from blender_engine.character_rig import (
+    build_character_nla_sequence,
+    extract_embedded_animations,
+    inspect_armature_skeleton,
+    snap_character_to_ground,
+)
 from blender_engine.geometry_registry import BuiltObjectArtifact
 
 
@@ -164,6 +170,11 @@ def validate_asset_file_cpu(file_path: str) -> dict:
             f"High polygon count ({polygon_count:,}); consider light variant or decimation for faster CPU renders."
         )
 
+    armatures = [o for o in added if o.type == "ARMATURE"]
+    primary_armature = armatures[0] if armatures else None
+    skeleton_meta = inspect_armature_skeleton(primary_armature)
+    embedded_anims = extract_embedded_animations(fps=float(bpy.context.scene.render.fps or 24))
+
     return {
         "valid": len(errors) == 0 and file_integrity_ok,
         "engine": "CPU",
@@ -177,6 +188,10 @@ def validate_asset_file_cpu(file_path: str) -> dict:
         "originMeters": origin_meters,
         "orientationEulerDeg": [0.0, 0.0, 0.0],
         "optimized": False,
+        "rigged": primary_armature is not None and (skeleton_meta or {}).get("boneCount", 0) > 0,
+        "animated": len(embedded_anims) > 0,
+        "skeleton": skeleton_meta,
+        "animations": embedded_anims,
         "errors": errors,
         "warnings": warnings,
     }
@@ -239,6 +254,23 @@ def import_external_asset_into_scene(
 
     root.location = target_pos
     root["sf_external_model_path"] = str(local_model_path)
+
+    # If this imported asset has an Armature (rigged/animated character), apply ground contact & NLA sequence
+    armatures = [o for o in added if o.type == "ARMATURE"]
+    if armatures:
+        primary_arm = armatures[0]
+        root["sf_is_character"] = True
+        root["sf_armature_name"] = primary_arm.name
+        if spec.get("groundZ") is not None:
+            snap_character_to_ground(root, meshes, float(spec["groundZ"]))
+        seq = spec.get("characterSequence")
+        if isinstance(seq, list) and len(seq) > 0:
+            build_character_nla_sequence(
+                primary_arm,
+                root,
+                seq,
+                manifest_animations=spec.get("manifestAnimations"),
+            )
 
     primary_mat = None
     for m in meshes:

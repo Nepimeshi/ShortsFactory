@@ -20,6 +20,7 @@ import { validateAnimationBlueprint } from "../content/animationDirector.js";
 import { validateProductionPackage } from "../content/validators.js";
 import type { ShortsDatabase } from "../db/database.js";
 import type { AppLogger } from "../logging/logger.js";
+import { terminateChildProcess } from "../system/platform.js";
 import type { ProjectManager } from "../projects/projectManager.js";
 import {
   buildMultiBackendComputeInfo,
@@ -1302,36 +1303,24 @@ export class BlenderService {
       });
     }
     this.logger.info("blender", `Cancelling active Blender job (gpu=${isGpuJob}, graceMs=${graceMs})`);
-    child.kill("SIGTERM");
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        try {
-          if (child.exitCode === null) {
-            if (isGpuJob) {
-              const now = new Date().toISOString();
-              this.saveGpuHealth({
-                status: "failed",
-                requiresPreflight: true,
-                lastFailureAt: now,
-                lastFailureReason:
-                  "Active GPU Blender job required SIGKILL cancellation; run GPU preflight before reusing HIP."
-              });
-              this.logger.warn(
-                "blender:gpu",
-                "GPU job did not exit within grace window; escalating to SIGKILL and locking GPU pending preflight"
-              );
-            }
-            child.kill("SIGKILL");
-          }
-        } catch {
-          // ignore
+    await terminateChildProcess(child, {
+      graceMs,
+      onEscalate: () => {
+        if (isGpuJob) {
+          const now = new Date().toISOString();
+          this.saveGpuHealth({
+            status: "failed",
+            requiresPreflight: true,
+            lastFailureAt: now,
+            lastFailureReason:
+              "Active GPU Blender job required forced cancellation; run GPU preflight before reusing GPU."
+          });
+          this.logger.warn(
+            "blender:gpu",
+            "GPU job did not exit within grace window; escalating to forced termination and locking GPU pending preflight"
+          );
         }
-        resolve();
-      }, graceMs);
-      child.once("exit", () => {
-        clearTimeout(timer);
-        resolve();
-      });
+      }
     });
   }
 
@@ -1365,7 +1354,9 @@ if __name__ == "__main__":
       const child = spawn(blenderPath, args, {
         cwd: this.workspaceRoot,
         env,
-        stdio: ["ignore", "pipe", "pipe"]
+        stdio: ["ignore", "pipe", "pipe"],
+        shell: false,
+        windowsHide: true
       });
       this.activeChild = child;
       this.activeJobUsesGpu = usesGpu;
@@ -1493,7 +1484,9 @@ if __name__ == "__main__":
       const child = spawn(blenderPath, args, {
         cwd: this.workspaceRoot,
         env,
-        stdio: ["ignore", "pipe", "pipe"]
+        stdio: ["ignore", "pipe", "pipe"],
+        shell: false,
+        windowsHide: true
       });
       this.activeChild = child;
       this.activeJobUsesGpu = usesGpu;

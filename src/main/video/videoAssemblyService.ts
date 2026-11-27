@@ -13,6 +13,7 @@ import type {
 import type { ShortsDatabase } from "../db/database.js";
 import type { AppLogger } from "../logging/logger.js";
 import type { ProjectManager } from "../projects/projectManager.js";
+import { escapeFfmpegFilterPath, terminateChildProcess } from "../system/platform.js";
 import {
   analyzeAudioLevels,
   probeFfmpegEncoders,
@@ -44,15 +45,6 @@ function sanitizeOutputFilename(rawName: string): string {
   const base = path.basename(rawName.trim() || "final_short.mp4").replace(/[^a-zA-Z0-9._-]/g, "_");
   const withExt = base.toLowerCase().endsWith(".mp4") ? base : `${base}.mp4`;
   return withExt === ".mp4" ? "final_short.mp4" : withExt;
-}
-
-function escapeFfmpegFilterPath(filePath: string): string {
-  return filePath
-    .replace(/\\/g, "/")
-    .replace(/:/g, "\\:")
-    .replace(/'/g, "\\'")
-    .replace(/\[/g, "\\[")
-    .replace(/\]/g, "\\]");
 }
 
 export class VideoAssemblyService {
@@ -371,14 +363,58 @@ export class VideoAssemblyService {
         });
       }
 
+      // Detect whether input frames carry an alpha channel so transparent renders
+      // are composited over the intended environment background instead of flattening to black.
+      let sourceHasAlpha = false;
+      try {
+        const probeTarget =
+          validation.blenderSourceType === "video" && validation.blenderVideoPath
+            ? validation.blenderVideoPath
+            : validation.framesSequence
+              ? path.join(
+                  validation.framesSequence.dir,
+                  `${validation.framesSequence.prefix}${String(validation.framesSequence.startNumber).padStart(validation.framesSequence.digits, "0")}.${validation.framesSequence.extension}`
+                )
+              : null;
+        if (probeTarget && fs.existsSync(probeTarget)) {
+          const rawProbe = await probeMediaRaw(caps.ffprobePath, probeTarget);
+          const vStream = (rawProbe.streams ?? []).find((s) => s.codec_type === "video");
+          const pfmt = String(vStream?.pix_fmt ?? "").toLowerCase();
+          sourceHasAlpha = /(rgba|argb|bgra|abgr|yuva|ya8|ya16)/.test(pfmt);
+        }
+      } catch {
+        sourceHasAlpha = false;
+      }
+
+      const bundle = this.db.getProjectContentBundle(project);
+      const envBgHex =
+        bundle.environmentBlueprint?.styleParams?.paletteBackgroundHex ??
+        bundle.visualStyleBible?.colorPalette?.backgroundHex ??
+        "#1c2a3e";
+      const safeBgColor = `0x${envBgHex.replace(/^#/, "").slice(0, 6) || "1c2a3e"}`;
+
       // Build filter_complex graph
       const filterParts: string[] = [];
 
       // Video filter chain: vertical scale + center pad (zero unintended stretching)
-      let vChain =
-        `[0:v]scale=${config.width}:${config.height}:force_original_aspect_ratio=decrease,` +
-        `pad=${config.width}:${config.height}:(ow-iw)/2:(oh-ih)/2:color=0x0d0f12,` +
-        `setsar=1,fps=${config.fps}`;
+      let vChain = "";
+      if (sourceHasAlpha) {
+        // Composite transparent foreground over intended environment backdrop before yuv420p encoding
+        filterParts.push(
+          `color=c=${safeBgColor}:s=${config.width}x${config.height}:r=${config.fps}[envbg]`
+        );
+        filterParts.push(
+          `[0:v]scale=${config.width}:${config.height}:force_original_aspect_ratio=decrease,` +
+            `pad=${config.width}:${config.height}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,` +
+            `setsar=1,fps=${config.fps}[fgscaled]`
+        );
+        vChain = `[envbg][fgscaled]overlay=shortest=1:format=auto`;
+      } else {
+        vChain =
+          `[0:v]scale=${config.width}:${config.height}:force_original_aspect_ratio=decrease,` +
+          `pad=${config.width}:${config.height}:(ow-iw)/2:(oh-ih)/2:color=${safeBgColor},` +
+          `setsar=1,fps=${config.fps}`;
+      }
 
       if (
         config.durationMismatchStrategy === "preserve_full" &&
@@ -656,23 +692,7 @@ export class VideoAssemblyService {
     const child = this.activeChild;
     if (!child) return;
     this.logger.info("video:assembly", "Cancelling active FFmpeg process");
-    child.kill("SIGTERM");
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        try {
-          if (child.exitCode === null) {
-            child.kill("SIGKILL");
-          }
-        } catch {
-          // ignore
-        }
-        resolve();
-      }, 1200);
-      child.once("exit", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
+    await terminateChildProcess(child, { graceMs: 1200 });
   }
 
   private spawnFfmpeg(
@@ -682,7 +702,9 @@ export class VideoAssemblyService {
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       const child = spawn(ffmpegPath, args, {
-        stdio: ["ignore", "pipe", "pipe"]
+        stdio: ["ignore", "pipe", "pipe"],
+        shell: false,
+        windowsHide: true
       });
       this.activeChild = child;
       let errBuf = "";

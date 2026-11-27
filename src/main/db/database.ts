@@ -17,6 +17,7 @@ import type {
   AutomationStageResult,
   ChatMessage,
   DashboardSummary,
+  EnvironmentBlueprintDocument,
   IdeaItem,
   InspectionJobState,
   LocalAssetRecord,
@@ -358,7 +359,8 @@ export class ShortsDatabase {
     for (const col of [
       "visual_style_bible_json",
       "asset_registry_json",
-      "animation_blueprint_json"
+      "animation_blueprint_json",
+      "environment_blueprint_json"
     ]) {
       if (!artifactCols.has(col)) {
         this.db.exec(`ALTER TABLE project_artifacts ADD COLUMN ${col} TEXT;`);
@@ -938,6 +940,7 @@ export class ShortsDatabase {
       | "visualStyleBible"
       | "assetRegistry"
       | "animationBlueprint"
+      | "environmentBlueprint"
       | "productionPackage",
     payload: unknown
   ): void {
@@ -958,6 +961,7 @@ export class ShortsDatabase {
       visualStyleBible: "visual_style_bible_json",
       assetRegistry: "asset_registry_json",
       animationBlueprint: "animation_blueprint_json",
+      environmentBlueprint: "environment_blueprint_json",
       productionPackage: "production_package_json"
     } as const;
 
@@ -1022,7 +1026,7 @@ export class ShortsDatabase {
       .prepare(
         `SELECT idea_json, research_json, script_json, storyboard_json,
                 visual_style_bible_json, asset_registry_json, animation_blueprint_json,
-                production_package_json
+                environment_blueprint_json, production_package_json
          FROM project_artifacts WHERE project_id = ?`
       )
       .get(project.id) as
@@ -1034,6 +1038,7 @@ export class ShortsDatabase {
           visual_style_bible_json: string | null;
           asset_registry_json: string | null;
           animation_blueprint_json: string | null;
+          environment_blueprint_json: string | null;
           production_package_json: string | null;
         }
       | undefined;
@@ -1082,6 +1087,13 @@ export class ShortsDatabase {
             path.join("05_scene_plans", "animation_blueprint.json")
           ) ??
           productionPackage?.animationBlueprint ??
+          null,
+      environmentBlueprint: row?.environment_blueprint_json
+        ? (JSON.parse(row.environment_blueprint_json) as EnvironmentBlueprintDocument)
+        : readDiskFallback<EnvironmentBlueprintDocument>(
+            path.join("05_scene_plans", "environment_blueprint.json")
+          ) ??
+          productionPackage?.environmentBlueprint ??
           null,
       productionPackage
     };

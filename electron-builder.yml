@@ -1,0 +1,37 @@
+appId: org.shortsfactory.app
+productName: Shorts Factory
+directories:
+  output: dist-release-win
+  buildResources: resources
+asar: false
+files:
+  - dist-electron/**/*
+  - dist-renderer/**/*
+  - blender_engine/**/*
+  - "!blender_engine/**/__pycache__/**"
+  - docs/**/*
+  - resources/**/*
+  - package.json
+  - node_modules/@agentclientprotocol/**/*
+  - node_modules/zod/**/*
+win:
+  icon: resources/icon.ico
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  artifactName: "ShortsFactory-Setup-${version}-win-${arch}.exe"
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Shorts Factory
+  uninstallDisplayName: Shorts Factory
+portable:
+  artifactName: "ShortsFactory-Portable-${version}-win-${arch}.exe"

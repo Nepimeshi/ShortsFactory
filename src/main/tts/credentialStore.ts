@@ -6,6 +6,7 @@ import type {
   TtsProviderId
 } from "../../shared/domainTypes.js";
 import type { AppLogger } from "../logging/logger.js";
+import { formatSafeStorageBackendName } from "../system/platform.js";
 import type { ProviderCredential } from "./types.js";
 
 export interface SafeStorageLike {
@@ -61,13 +62,15 @@ export class TtsCredentialStore {
   }
 
   getStorageBackendName(): string {
-    if (!this.isPersistentEncryptionAvailable()) {
+    const persistent = this.isPersistentEncryptionAvailable();
+    if (!persistent) {
       return "session-or-env-only";
     }
     try {
-      return this.safeStorageImpl?.getSelectedStorageBackend?.() || "os-safeStorage";
+      const raw = this.safeStorageImpl?.getSelectedStorageBackend?.();
+      return formatSafeStorageBackendName(raw, true, "session-or-env-only");
     } catch {
-      return "os-safeStorage";
+      return formatSafeStorageBackendName(null, true, "session-or-env-only");
     }
   }
 

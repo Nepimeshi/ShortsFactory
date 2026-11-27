@@ -22,6 +22,7 @@ import type {
 } from "../../shared/ipcTypes.js";
 import type { ShortsDatabase } from "../db/database.js";
 import { sanitizeLogText, type AppLogger } from "../logging/logger.js";
+import { terminateChildProcess } from "../system/platform.js";
 import { AcpClientCapabilitiesHost } from "./clientCapabilitiesHandlers.js";
 import { analyzeToolRisk, checkWorkspacePath } from "./workspaceGuard.js";
 
@@ -238,7 +239,9 @@ export class AntigravityAcpClient extends EventEmitter {
       const child = spawn(agyPath, ["acp"], {
         cwd: spawnCwd,
         stdio: ["pipe", "pipe", "pipe"],
-        env: sanitizedEnv
+        env: sanitizedEnv,
+        shell: false,
+        windowsHide: true
       });
       this.child = child;
       this.stderrBuffer = "";
@@ -1127,23 +1130,7 @@ export class AntigravityAcpClient extends EventEmitter {
     }
 
     if (!child.killed && child.exitCode === null) {
-      child.kill("SIGTERM");
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(() => {
-          try {
-            if (child.exitCode === null) {
-              child.kill("SIGKILL");
-            }
-          } catch {
-            // ignore
-          }
-          resolve();
-        }, 1200);
-        child.once("exit", () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
+      await terminateChildProcess(child, { graceMs: 1200 });
     }
   }
 

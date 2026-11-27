@@ -28,7 +28,12 @@ interface VideoAssemblyViewProps {
 }
 
 function buildMediaUrl(projectId: string, relPath: string): string {
-  const cleanRel = relPath.replace(/^\/+/, "").split("/").map(encodeURIComponent).join("/");
+  const cleanRel = relPath
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "")
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
   return `sf-media://${encodeURIComponent(projectId)}/${cleanRel}`;
 }
 
@@ -1194,5 +1199,5 @@ export const VideoAssemblyView: React.FC<VideoAssemblyViewProps> = ({
 };
 
 function pathLabel(rel: string): string {
-  return rel.split("/").pop() ?? rel;
+  return rel.split(/[/\\]/).pop() ?? rel;
 }

@@ -23,6 +23,10 @@ from blender_engine.animator import (
 )
 from blender_engine.asset_importer import import_external_asset_into_scene
 from blender_engine.camera_system import build_camera_system, validate_camera_framing
+from blender_engine.environment_builder import (
+    build_environments_for_scenes,
+    setup_environment_world,
+)
 from blender_engine.geometry_registry import BuiltObjectArtifact, UnsupportedGeometryError, build_object_from_spec
 from blender_engine.lighting import build_scene_lights, setup_studio_world
 from blender_engine.timeline import validate_and_build_timings
@@ -100,7 +104,10 @@ def configure_render_settings(
     scene.render.resolution_percentage = 100
     scene.render.use_persistent_data = False
     scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGBA"
+    if not scene.render.film_transparent:
+        scene.render.image_settings.color_mode = "RGB"
+    else:
+        scene.render.image_settings.color_mode = "RGBA"
 
     # Color management
     desired_view = str(rendering_settings.get("colorManagement", "AgX"))
@@ -202,7 +209,11 @@ def generate_scene_from_production(args: argparse.Namespace) -> dict:
     style_bible = pkg.get("visualStyleBible")
     asset_registry = pkg.get("assetRegistry")
     animation_blueprint = pkg.get("animationBlueprint")
-    setup_studio_world(style_bible if isinstance(style_bible, dict) else None)
+    environment_blueprint = pkg.get("environmentBlueprint")
+    world_report = setup_environment_world(
+        environment_blueprint if isinstance(environment_blueprint, dict) else None,
+        style_bible if isinstance(style_bible, dict) else None,
+    )
 
     render_cfg = configure_render_settings(
         pkg.get("renderingSettings", {}),
@@ -307,23 +318,47 @@ def generate_scene_from_production(args: argparse.Namespace) -> dict:
         int(c["sceneNumber"]): tuple(float(v) for v in c["lookAt"])
         for c in cam_specs
     }
+    cam_pos_by_scene = {
+        int(c["sceneNumber"]): tuple(float(v) for v in c["startPosition"])
+        for c in cam_specs
+    }
+
+    # Build Environment Director geometry & cinematic lighting if configured
+    env_report = build_environments_for_scenes(
+        environment_blueprint if isinstance(environment_blueprint, dict) else None,
+        timings,
+        lookat_by_scene,
+        cam_pos_by_scene,
+        max_frame,
+        lights_col,
+    )
+
+    # Apply Depth of Field from Environment Blueprint if enabled
+    if isinstance(environment_blueprint, dict):
+        env_style = environment_blueprint.get("styleParams") or {}
+        if env_style.get("depthOfFieldEnabled"):
+            main_cam.data.dof.use_dof = True
+            main_cam.data.dof.focus_object = _target
+            main_cam.data.dof.aperture_fstop = max(1.4, min(8.0, float(env_style.get("dofFStop", 3.2))))
+
     created_lights = []
-    for sdesc in pkg.get("sceneDescriptions", []):
-        snum = int(sdesc["sceneNumber"])
-        timing = timings.get(snum)
-        if timing is None:
-            continue
-        look_at = lookat_by_scene.get(snum, (0.0, 0.0, 1.0))
-        created_lights.extend(
-            build_scene_lights(
-                snum,
-                str(sdesc.get("lighting", "")),
-                look_at,
-                timing,
-                max_frame,
-                lights_col,
+    if not env_report.get("enabled"):
+        for sdesc in pkg.get("sceneDescriptions", []):
+            snum = int(sdesc["sceneNumber"])
+            timing = timings.get(snum)
+            if timing is None:
+                continue
+            look_at = lookat_by_scene.get(snum, (0.0, 0.0, 1.0))
+            created_lights.extend(
+                build_scene_lights(
+                    snum,
+                    str(sdesc.get("lighting", "")),
+                    look_at,
+                    timing,
+                    max_frame,
+                    lights_col,
+                )
             )
-        )
 
     # Compile Animations & Scene Visibility
     emit_progress("animation", "Compiling scene-relative keyframes and visibility isolation", 5, 6)
@@ -365,7 +400,9 @@ def generate_scene_from_production(args: argparse.Namespace) -> dict:
             for art in artifacts_by_name.values()
         ],
         "sceneCameras": [c.name for c in scene_cams],
-        "lightsCreated": len(created_lights),
+        "lightsCreated": len(created_lights) + int(env_report.get("lightsCreated", 0)),
+        "worldReport": world_report,
+        "environmentReport": env_report,
         "timingWarnings": timing_warnings,
         "animationNotes": anim_notes,
         "framingReport": framing_report,

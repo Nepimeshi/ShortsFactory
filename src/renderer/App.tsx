@@ -87,6 +87,7 @@ const NAV_ITEMS: Array<{
   { id: "research-scripts", label: "Research & Scripts", phase: "P2", icon: DocumentIcon },
   { id: "storyboard", label: "Storyboard", phase: "P2", icon: StoryboardIcon },
   { id: "animation-blueprint", label: "Animation Director", phase: "DIR", icon: FilmIcon },
+  { id: "environment-director", label: "Environment Director", phase: "ENV", icon: ImageIcon },
   { id: "asset-library", label: "3D Asset Library", phase: "FREE", icon: CubeIcon },
   { id: "scene-builder", label: "3D Scene Builder", phase: "P3", icon: CubeIcon },
   { id: "animation-inspection", label: "Animation QC", phase: "QC", icon: DiagnosticsIcon },

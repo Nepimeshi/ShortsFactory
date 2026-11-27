@@ -67,6 +67,7 @@ import { AnimationInspectionView } from "./AnimationInspectionView.js";
 import { AssetLibraryView } from "./AssetLibraryView.js";
 import { AutomationStudioView } from "./AutomationStudioView.js";
 import { DiagnosticsView } from "./DiagnosticsView.js";
+import { EnvironmentEditorView } from "./EnvironmentEditorView.js";
 import { YouTubeStudioView } from "./YouTubeStudioView.js";
 import { FolderIcon } from "./Icons.js";
 import { IdeaGeneratorView } from "./IdeaGeneratorView.js";
@@ -398,6 +399,20 @@ export const SectionContent: React.FC<SectionProps> = (props) => {
           onSaveAssetRegistry={props.onSaveAssetRegistry}
           onGoToStoryboard={() => props.onNavigate("storyboard")}
           onGoToSceneBuilder={() => props.onNavigate("scene-builder")}
+        />
+      );
+    case "environment-director":
+      return (
+        <EnvironmentEditorView
+          activeProject={props.activeProject}
+          projectBundle={props.projectBundle}
+          onRefreshBundle={async () => {
+            if (props.activeProject) {
+              await props.onOpenProject(props.activeProject.id);
+            }
+          }}
+          onGoToSceneBuilder={() => props.onNavigate("scene-builder")}
+          onGoToAssetLibrary={() => props.onNavigate("asset-library")}
         />
       );
     case "asset-library":
@@ -1007,39 +1022,107 @@ const SettingsView: React.FC<SectionProps> = ({
           </div>
 
           <div className="field-group">
-            <label className="field-label">Antigravity CLI Executable (`agy`)</label>
-            <input
-              className="input mono"
-              value={form.agyBinaryPath}
-              onChange={(e) => setForm({ ...form, agyBinaryPath: e.target.value })}
-            />
+            <label className="field-label">Antigravity CLI Executable (`agy` / `agy.exe`)</label>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                className="input mono"
+                style={{ flex: 1 }}
+                value={form.agyBinaryPath}
+                onChange={(e) => setForm({ ...form, agyBinaryPath: e.target.value })}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  const picked = await window.shortsFactory.browseSettingPath({
+                    kind: "file",
+                    title: "Select Antigravity CLI Executable (agy / agy.exe)",
+                    defaultPath: form.agyBinaryPath
+                  });
+                  if (picked) setForm({ ...form, agyBinaryPath: picked });
+                }}
+              >
+                Browse…
+              </button>
+            </div>
           </div>
 
           <div className="field-group">
             <label className="field-label">Projects Storage Root</label>
-            <input
-              className="input mono"
-              value={form.projectsRootDir}
-              onChange={(e) => setForm({ ...form, projectsRootDir: e.target.value })}
-            />
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                className="input mono"
+                style={{ flex: 1 }}
+                value={form.projectsRootDir}
+                onChange={(e) => setForm({ ...form, projectsRootDir: e.target.value })}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  const picked = await window.shortsFactory.browseSettingPath({
+                    kind: "directory",
+                    title: "Select Projects Storage Directory",
+                    defaultPath: form.projectsRootDir
+                  });
+                  if (picked) setForm({ ...form, projectsRootDir: picked });
+                }}
+              >
+                Browse…
+              </button>
+            </div>
           </div>
 
           <div className="field-group">
-            <label className="field-label">Blender Executable</label>
-            <input
-              className="input mono"
-              value={form.blenderBinaryPath}
-              onChange={(e) => setForm({ ...form, blenderBinaryPath: e.target.value })}
-            />
+            <label className="field-label">Blender Executable (`blender` / `blender.exe`)</label>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                className="input mono"
+                style={{ flex: 1 }}
+                value={form.blenderBinaryPath}
+                onChange={(e) => setForm({ ...form, blenderBinaryPath: e.target.value })}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  const picked = await window.shortsFactory.browseSettingPath({
+                    kind: "file",
+                    title: "Select Blender Executable (blender / blender.exe)",
+                    defaultPath: form.blenderBinaryPath
+                  });
+                  if (picked) setForm({ ...form, blenderBinaryPath: picked });
+                }}
+              >
+                Browse…
+              </button>
+            </div>
           </div>
 
           <div className="field-group">
-            <label className="field-label">FFmpeg Executable</label>
-            <input
-              className="input mono"
-              value={form.ffmpegBinaryPath}
-              onChange={(e) => setForm({ ...form, ffmpegBinaryPath: e.target.value })}
-            />
+            <label className="field-label">FFmpeg Executable (`ffmpeg` / `ffmpeg.exe`)</label>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                className="input mono"
+                style={{ flex: 1 }}
+                value={form.ffmpegBinaryPath}
+                onChange={(e) => setForm({ ...form, ffmpegBinaryPath: e.target.value })}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  const picked = await window.shortsFactory.browseSettingPath({
+                    kind: "file",
+                    title: "Select FFmpeg Executable (ffmpeg / ffmpeg.exe)",
+                    defaultPath: form.ffmpegBinaryPath
+                  });
+                  if (picked) setForm({ ...form, ffmpegBinaryPath: picked });
+                }}
+              >
+                Browse…
+              </button>
+            </div>
           </div>
 
           <label
@@ -1409,9 +1492,10 @@ const SettingsView: React.FC<SectionProps> = ({
           </span>
         </div>
         <p style={{ margin: "0 0 12px", fontSize: 12, color: "var(--text-secondary)" }}>
-          Credentials are stored encrypted in the OS keychain (KWallet / Secret Service) or session
-          memory when encryption is unavailable — never written to{" "}
-          <code className="mono">production.json</code>, project folders, renderer state, or logs.
+          Credentials are stored encrypted via OS secure storage (Windows DPAPI on Windows, KWallet
+          / Secret Service on Linux) or session memory when encryption is unavailable — never
+          written to <code className="mono">production.json</code>, project folders, renderer state,
+          or logs.
         </p>
 
         <div className="grid-two" style={{ marginBottom: 0 }}>

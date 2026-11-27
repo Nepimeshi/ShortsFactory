@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { resolveDefaultPythonPath } from "../system/platform.js";
 
 export type FetchLike = (
   input: string | URL | Request,
@@ -180,7 +181,7 @@ export function safeExtractZipArchive(params: {
 }): SafeExtractResult {
   const maxFiles = params.maxFiles ?? 500;
   const maxUnpackedBytes = params.maxUnpackedBytes ?? 512 * 1024 * 1024;
-  const pythonBin = params.pythonBinary || "python3";
+  const pythonBin = params.pythonBinary || resolveDefaultPythonPath();
 
   fs.mkdirSync(params.targetDir, { recursive: true });
 
@@ -239,7 +240,7 @@ print(json.dumps({"extractedFiles": extracted, "totalUnpackedBytes": total_bytes
     const stdout = execFileSync(
       pythonBin,
       ["-c", pyScript, params.zipPath, params.targetDir, String(maxFiles), String(maxUnpackedBytes)],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+      { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
     );
     return JSON.parse(stdout.trim()) as SafeExtractResult;
   } catch (err) {

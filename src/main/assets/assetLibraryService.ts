@@ -123,8 +123,14 @@ export function evaluateCandidateSuitability(
   if (!candidate.isFree || !candidate.downloadable || !candidate.license.allowed) {
     return { score: 0, notes: "Rejected: license or free download check failed." };
   }
-  if (candidate.assetType !== "model") {
-    return { score: 0, notes: "Rejected: candidate is not a 3D model." };
+  if (
+    candidate.assetType !== "model" &&
+    candidate.assetType !== "prop" &&
+    candidate.assetType !== "machinery" &&
+    candidate.assetType !== "character_rigged" &&
+    candidate.assetType !== "character_animated"
+  ) {
+    return { score: 0, notes: "Rejected: candidate is not a 3D model or character." };
   }
 
   const targetText = `${target.displayName} ${target.description} ${target.geometryType}`
@@ -405,10 +411,19 @@ export class AssetLibraryService {
       ? targetProject.workspacePath
       : path.join(this.deps.getProjectsRootDir(), "_shared_assets");
     const safeAssetDirName = sanitizeSegment(candidate.providerAssetId, "model");
+    const assetBucket =
+      candidate.assetType === "character_rigged" ||
+      candidate.assetType === "character_animated" ||
+      candidate.assetType === "skeleton_rig" ||
+      candidate.rigged
+        ? "characters"
+        : candidate.assetType === "animation_clip"
+          ? "animations"
+          : "library";
     const assetDir = path.join(
       baseRoot,
       "assets",
-      "library",
+      assetBucket,
       candidate.provider,
       safeAssetDirName
     );
@@ -562,6 +577,15 @@ export class AssetLibraryService {
       const fileSizeBytes = getDirSizeBytes(assetDir);
       const now = new Date().toISOString();
       const metadataPath = path.join(assetDir, "metadata.json");
+      const mergedAnimations =
+        candidate.animations && candidate.animations.length > 0
+          ? candidate.animations
+          : (validationReport?.animations ?? []);
+      const isRigged = Boolean(validationReport?.rigged || candidate.rigged);
+      const isAnimated = Boolean(
+        mergedAnimations.length > 0 || validationReport?.animated || candidate.animated
+      );
+
       const record: LocalAssetRecord = {
         id: crypto.randomUUID(),
         provider: candidate.provider,
@@ -589,6 +613,10 @@ export class AssetLibraryService {
           validationReport && validationReport.materialNames.length > 0
             ? validationReport.materialNames
             : candidate.materials,
+        rigged: isRigged,
+        animated: isAnimated,
+        skeleton: validationReport?.skeleton ?? candidate.skeleton ?? null,
+        animations: mergedAnimations,
         importStatus,
         validationReport,
         favorite: false,
@@ -1100,6 +1128,205 @@ export class AssetLibraryService {
         // Non-fatal
       }
     }
+  }
+
+  /**
+   * Imports a user-owned local character or animation file (e.g. Mixamo FBX or local GLB)
+   * into the unified local asset library and validates skeleton & animation clips in Blender (CPU-only).
+   */
+  async importLocalCharacterOrAnimation(params: {
+    filePath: string;
+    projectId?: string | null;
+    title?: string;
+    assetType?: "character_rigged" | "character_animated" | "animation_clip" | "model";
+  }): Promise<LocalAssetRecord> {
+    const srcPath = path.resolve(params.filePath);
+    if (!fs.existsSync(srcPath) || !fs.statSync(srcPath).isFile()) {
+      throw new Error(`File not found: ${srcPath}`);
+    }
+    const ext = path.extname(srcPath).toLowerCase();
+    if (!SUPPORTED_MODEL_EXTS.has(ext)) {
+      throw new Error(`Unsupported 3D character/animation format: ${ext}`);
+    }
+
+    const targetProject = params.projectId
+      ? this.deps.projectManager.getProject(params.projectId)
+      : null;
+    const baseRoot = targetProject
+      ? targetProject.workspacePath
+      : path.join(this.deps.getProjectsRootDir(), "_shared_assets");
+
+    const baseName = path.basename(srcPath, ext);
+    const safeId = sanitizeSegment(`${baseName}_${Date.now().toString(36)}`, "mixamo_asset");
+    const bucket = params.assetType === "animation_clip" ? "animations" : "characters";
+    const assetDir = path.join(baseRoot, "assets", bucket, "mixamo_local", safeId);
+    fs.mkdirSync(assetDir, { recursive: true });
+
+    const destFile = path.join(assetDir, path.basename(srcPath));
+    fs.copyFileSync(srcPath, destFile);
+
+    const validationReport = await this.validateModelInBlenderCpu(destFile, assetDir);
+    const isRigged = Boolean(validationReport.rigged);
+    const anims = validationReport.animations ?? [];
+    const isAnimated = Boolean(validationReport.animated || anims.length > 0);
+    const inferredType =
+      params.assetType ??
+      (isAnimated ? "character_animated" : isRigged ? "character_rigged" : "model");
+
+    const now = new Date().toISOString();
+    const metadataPath = path.join(assetDir, "metadata.json");
+    const record: LocalAssetRecord = {
+      id: crypto.randomUUID(),
+      provider: "mixamo_local",
+      providerName: PROVIDER_DISPLAY_NAMES.mixamo_local,
+      providerAssetId: safeId,
+      projectId: targetProject?.id ?? null,
+      name: params.title?.trim() || baseName.replace(/[_-]+/g, " "),
+      description: `User-imported local ${ext.slice(1).toUpperCase()} character/animation (${
+        validationReport.skeleton?.rigFamily ?? "static"
+      }, ${anims.length} clip(s)).`,
+      category: "characters",
+      assetType: inferredType,
+      tags: ["local", "mixamo", isRigged ? "rigged" : "", isAnimated ? "animated" : ""].filter(Boolean),
+      sourceUrl: "local://mixamo-import",
+      author: "User Import (Mixamo / Local)",
+      license: {
+        type: "PUBLIC_DOMAIN",
+        rawName: "User-Provided Local Asset",
+        commercialUse: true,
+        attributionRequired: false,
+        allowed: true,
+        reason: "User-imported local file.",
+        author: null,
+        licenseUrl: null,
+        attributionText: null
+      },
+      directoryPath: assetDir,
+      filePath: destFile,
+      originalFilePath: destFile,
+      supportingTextures: [],
+      thumbnailPath: null,
+      metadataPath,
+      fileSizeBytes: getDirSizeBytes(assetDir),
+      dimensionsMeters: validationReport.dimensionsMeters,
+      polygonCount: validationReport.polygonCount,
+      materials: validationReport.materialNames,
+      rigged: isRigged,
+      animated: isAnimated,
+      skeleton: validationReport.skeleton ?? null,
+      animations: anims,
+      importStatus: validationReport.valid ? "validated" : "failed",
+      validationReport,
+      favorite: false,
+      usedInProjectIds: targetProject ? [targetProject.id] : [],
+      createdAt: now,
+      updatedAt: now
+    };
+
+    fs.writeFileSync(metadataPath, JSON.stringify(record, null, 2), "utf8");
+    this.deps.db.upsertLocalAsset(record);
+    this.deps.logger.info("assets:import", `Imported local character/animation "${record.name}"`, {
+      rigged: isRigged,
+      rigFamily: record.skeleton?.rigFamily,
+      clips: anims.length
+    });
+    return record;
+  }
+
+  /**
+   * Finds compatible animation clips in the unified local library for a given rigged character.
+   * Rejects incompatible skeletons rather than blindly applying mismatched animations.
+   */
+  findCompatibleAnimationsForCharacter(
+    characterAssetId: string,
+    actionQuery?: string
+  ): Array<{
+    asset: LocalAssetRecord;
+    compatible: boolean;
+    mode: "embedded" | "direct" | "retarget" | "incompatible";
+    confidence: number;
+    matchingClips: string[];
+    reason: string;
+  }> {
+    const character = this.deps.db.getLocalAssetById(characterAssetId);
+    if (!character) {
+      throw new Error(`Character asset not found: ${characterAssetId}`);
+    }
+    const q = (actionQuery ?? "").trim().toLowerCase();
+    const charBones = new Set(character.skeleton?.boneNames ?? []);
+    const charMap = character.skeleton?.humanoidMapping ?? {};
+    const allAssets = this.deps.db.listLocalAssets();
+    const results: Array<{
+      asset: LocalAssetRecord;
+      compatible: boolean;
+      mode: "embedded" | "direct" | "retarget" | "incompatible";
+      confidence: number;
+      matchingClips: string[];
+      reason: string;
+    }> = [];
+
+    for (const candidate of allAssets) {
+      const anims = candidate.animations ?? [];
+      if (anims.length === 0) continue;
+      const matchingClips = q
+        ? anims
+            .filter(
+              (a) =>
+                a.name.toLowerCase().includes(q) || a.canonicalAction.toLowerCase().includes(q)
+            )
+            .map((a) => a.name)
+        : anims.map((a) => a.name);
+      if (q && matchingClips.length === 0) continue;
+
+      if (candidate.id === character.id) {
+        results.push({
+          asset: candidate,
+          compatible: true,
+          mode: "embedded",
+          confidence: 1.0,
+          matchingClips,
+          reason: "Embedded animation clips on the character's own armature."
+        });
+        continue;
+      }
+
+      const candBones = new Set(candidate.skeleton?.boneNames ?? []);
+      const directOverlap = Array.from(charBones).filter((b) => candBones.has(b)).length;
+      const directRatio =
+        charBones.size > 0 && candBones.size > 0
+          ? directOverlap / Math.min(charBones.size, candBones.size)
+          : 0;
+
+      if (directRatio >= 0.7) {
+        results.push({
+          asset: candidate,
+          compatible: true,
+          mode: "direct",
+          confidence: Number(directRatio.toFixed(3)),
+          matchingClips,
+          reason: `Direct bone-name match (${directOverlap} shared bones).`
+        });
+        continue;
+      }
+
+      const candMap = candidate.skeleton?.humanoidMapping ?? {};
+      const mappedCount = Object.keys(charMap).filter((k) => k in candMap).length;
+      const retargetConf =
+        mappedCount > 0 ? mappedCount / Math.max(1, Math.min(Object.keys(charMap).length, 10)) : 0;
+      if (mappedCount >= 6 && retargetConf >= 0.65) {
+        results.push({
+          asset: candidate,
+          compatible: true,
+          mode: "retarget",
+          confidence: Number(retargetConf.toFixed(3)),
+          matchingClips,
+          reason: `Safe humanoid bone retargeting (${mappedCount} core bones mapped).`
+        });
+      }
+    }
+
+    results.sort((a, b) => b.confidence - a.confidence);
+    return results;
   }
 
   private pickBestDownloadFormat(

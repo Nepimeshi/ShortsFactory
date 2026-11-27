@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { isLinuxPlatform, resolveNvidiaSmiPath } from "../system/platform.js";
 import type {
   BlenderComputeDevicePref,
   BlenderComputeInfo,
@@ -122,10 +123,11 @@ export function probeSystemGpuTelemetry(): SystemGpuTelemetry {
   };
 
   try {
+    const nvidiaSmiBin = resolveNvidiaSmiPath();
     const out = execFileSync(
-      "nvidia-smi",
+      nvidiaSmiBin,
       ["--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"],
-      { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "pipe"] }
+      { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
     );
     for (const line of out.split(/\r?\n/)) {
       const trimmed = line.trim();
@@ -148,20 +150,22 @@ export function probeSystemGpuTelemetry(): SystemGpuTelemetry {
     // nvidia-smi not installed or driver not loaded; keep empty
   }
 
-  try {
-    const lspciOut = execFileSync("lspci", [], {
-      encoding: "utf8",
-      timeout: 2500,
-      stdio: ["ignore", "pipe", "pipe"]
-    });
-    if (/nvidia/i.test(lspciOut) && telemetry.nvidiaGpus.length === 0) {
-      telemetry.nvidiaDriverMissing = true;
+  if (isLinuxPlatform()) {
+    try {
+      const lspciOut = execFileSync("lspci", [], {
+        encoding: "utf8",
+        timeout: 2500,
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      if (/nvidia/i.test(lspciOut) && telemetry.nvidiaGpus.length === 0) {
+        telemetry.nvidiaDriverMissing = true;
+      }
+      if (/amd\/ati|radeon/i.test(lspciOut)) {
+        telemetry.amdRocmPresent = true;
+      }
+    } catch {
+      // lspci optional on Linux
     }
-    if (/amd\/ati|radeon/i.test(lspciOut)) {
-      telemetry.amdRocmPresent = true;
-    }
-  } catch {
-    // lspci optional
   }
 
   return telemetry;
