@@ -482,8 +482,24 @@ def render_animation_from_blend(args: argparse.Namespace) -> None:
     scene.render.filepath = str(out_dir / "frame_")
 
     total = end_f - start_f + 1
-    emit_progress("render", f"Rendering frames {start_f}..{end_f} ({render_cfg['engine']})", 0, total)
-    bpy.ops.render.render(animation=True)
+    rendered_frames = {"count": 0}
+
+    def _on_frame_written(scn, _depsgraph=None):
+        rendered_frames["count"] += 1
+        emit_progress(
+            "render",
+            f"Rendered frame {scn.frame_current} ({rendered_frames['count']}/{total})",
+            rendered_frames["count"],
+            total,
+        )
+
+    bpy.app.handlers.render_write.append(_on_frame_written)
+    try:
+        emit_progress("render", f"Rendering frames {start_f}..{end_f} ({render_cfg['engine']})", 0, total)
+        bpy.ops.render.render(animation=True)
+    finally:
+        if _on_frame_written in bpy.app.handlers.render_write:
+            bpy.app.handlers.render_write.remove(_on_frame_written)
     emit_progress("complete", f"Rendered frames {start_f}..{end_f}", total, total)
 
 

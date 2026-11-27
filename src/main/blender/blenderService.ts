@@ -1373,6 +1373,7 @@ if __name__ == "__main__":
       let lineBuf = "";
       let errBuf = "";
       let outMatchedErr = "";
+      const savedPathsSeen = new Set<string>();
 
       const handleLine = (line: string) => {
         const trimmed = line.trim();
@@ -1500,6 +1501,7 @@ if __name__ == "__main__":
       let lineBuf = "";
       let errBuf = "";
       let outMatchedErr = "";
+      const savedPathsSeen = new Set<string>();
 
       const handleLine = (line: string) => {
         const trimmed = line.trim();
@@ -1538,10 +1540,19 @@ if __name__ == "__main__":
           });
         }
 
-        if (trimmed.startsWith("Saved:")) {
+        const savedMatch = trimmed.match(/(?:^|\|\s*)Saved:\s*'?([^']+)'?/);
+        if (savedMatch) {
+          const savedPath = (savedMatch[1] ?? "").trim();
+          if (savedPath) savedPathsSeen.add(savedPath);
+          const frameFileMatch = savedPath.match(/frame_(\d+)\.png/i);
+          const nextCurrent = Math.min(
+            this.jobState.total || initialTotal,
+            Math.max(this.jobState.current, savedPathsSeen.size)
+          );
           this.updateJobState({
-            current: Math.min(this.jobState.total, this.jobState.current + 1),
-            message: trimmed
+            current: nextCurrent,
+            currentFrame: frameFileMatch ? Number(frameFileMatch[1]) : this.jobState.currentFrame,
+            message: `Saved frame ${nextCurrent}/${this.jobState.total || initialTotal}: ${path.basename(savedPath)}`
           });
         }
 
