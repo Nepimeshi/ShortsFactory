@@ -1094,10 +1094,10 @@ def resolve_geometry_family(geometry_type: str) -> Optional[str]:
         ("extruded_text_label", ["3d_text", "text_panel", "callout", "extruded_text"]),
         ("studio_environment", ["cyclorama", "studio_backdrop", "studio_environment"]),
         ("mechanical_gear_assembly", ["gear", "ratchet", "cam_assembly"]),
-        ("beveled_box", ["beveled_box", "box_and_handle", "housing", "chassis"]),
+        ("beveled_box", ["beveled_box", "box_and_handle", "housing", "chassis", "panel", "wall", "enclosure"]),
         ("disc_membrane", ["disc_membrane", "disc", "retainer_ring", "window_cap"]),
         ("wire_or_tube", ["bezier_tube", "wire", "busbar", "conductor", "tube"]),
-        ("stepped_cylinder", ["stepped_cylinder", "cylinder", "collar", "shaft", "rod"]),
+        ("stepped_cylinder", ["stepped_cylinder", "cylinder", "cylindrical", "collar", "shaft", "rod", "stage", "chuck"]),
         ("sphere_cluster", ["uv_sphere", "icosphere", "sphere_array", "sphere_cloud", "sphere_cluster", "sphere_mesh"]),
     ]
 
