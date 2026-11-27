@@ -10,8 +10,8 @@
 
 Shorts Factory turns educational topics into vertical 9:16 3D-animated YouTube Shorts using **two independent production modes**:
 
-- **Manual Mode (Default):** Full creative control over every stage — Ideas, Research, Script, Storyboard, Animation Blueprint & Visual Style Bible, Free 3D Asset Library, 3D Scene Builder, Animation QC Inspection, Render Queue, Voice Studio, Video Assembly, Thumbnail & Metadata Studio, and optional YouTube Publishing.
-- **Full Automation Mode (Opt-in):** A modular 13-stage dependency-aware production orchestrator (`ProductionOrchestrator` + `AutomationService`) with pause/resume/cancel, classified failure handling, crash recovery, quality control gates, and optional local scheduling.
+- **Manual Mode (Default):** Full creative control over every stage — Ideas, Research, Script, Storyboard, Animation Director & Visual Style Bible, **Environment Director & AI HDRI Diagnostics**, Unified Free 3D Asset / Character & Animation Library, 3D Scene Builder, Animation & Environment QC Inspection, Render Queue, Voice Studio, Video Assembly, Thumbnail & Metadata Studio, and optional YouTube Publishing.
+- **Full Automation Mode (Opt-in):** A modular dependency-aware production orchestrator (`ProductionOrchestrator` + `AutomationService`) that automatically runs AI Environment Diagnostics & free CC0 HDRI map selection, free 3D asset discovery, Blender scene building, CPU QC & safe repair, rendering, voice/subtitles, and FFmpeg assembly with pause/resume/cancel and crash recovery.
 
 No paid 3D generation APIs (such as Meshy or Tripo) are required, no YouTube upload is mandatory, and CPU rendering works out of the box without any GPU.
 
@@ -33,13 +33,17 @@ No paid 3D generation APIs (such as Meshy or Tripo) are required, no YouTube upl
 
 1. **Idea Generator, Grounded Research & Script/Storyboard Studio** — Generates educational concepts, collects grounded sources with explicit uncertainty tracking, writes timed scripts, and compiles versioned `production.json` (schema v2.0.0).
 2. **AI Animation Director** — Creates frame-accurate shot blueprints, editable/saveable **Visual Style Bible** presets, a **Persistent Asset Registry** (`sf_asset_id`), and strict pre-Blender validation.
-3. **100% Free 3D Asset Library & Automatic Downloader** — Searches documented public APIs (**3D Asset Server**, **Poly Haven**, **Grab3D**), enforces **CC0** by default (with optional **CC BY** + automatic `ATTRIBUTION.txt` generation), downloads atomically with HTTP Range resume & ZIP traversal protection, validates models on CPU in Blender, caches across projects, and falls back cleanly to procedural Blender geometry.
-4. **Blender 5.3 Procedural + Imported 3D Engine** — Compiles procedural geometry and imported `.glb`/`.gltf`/`.fbx`/`.obj`/`.blend` models with Principled BSDF materials, 9:16 cameras, lighting, F-curve easing, and constraints.
-5. **Animation Inspection & Automatic Quality Control (CPU-Only)** — Renders low-res 25% / 4-sample CPU contact sheets under `10_renders/inspection/`, checks scene structure, motion continuity, camera framing, and scientific-visualization-aware geometry interactions, runs honest multimodal Vision AI only when the connected ACP runtime advertises `promptCapabilities.image`, and applies reversible checkpointed repairs (default max 2 attempts/shot).
-6. **Multi-GPU Cycles Architecture** — Supports **CPU** (default), **NVIDIA OptiX** (preferred for RTX), **NVIDIA CUDA**, and **AMD HIP** (opt-in) with independent per-backend health tracking, multi-GPU device selection, mixed-backend prevention, safe 64×64 preflight checks, and crash recovery.
-7. **Voice Studio & Subtitles** — Provider-independent TTS (ElevenLabs, Google Cloud TTS, or manual audio import), duration fitting, and synchronized SRT/VTT subtitles.
-8. **FFmpeg Video Assembly & Thumbnail/Metadata Studio** — Combines completed PNG frames, WAV narration, burned/soft subtitles, optional music/SFX, Blender/AI thumbnails, and validated YouTube metadata.
-9. **Optional YouTube Publishing** — Independent OAuth 2.0 PKCE uploader with resumable uploads and local package preservation (disabled by default).
+3. **Environment Director & AI HDRI Diagnostics** — Eliminates empty black backgrounds by directing multi-layered 3D environments (foreground, midground, background, ground surfaces, 3-point + environmental lighting, Depth of Field, and cross-scene continuity) across **10 Environment Style Presets**. In both Manual and Full Automation modes, AI Diagnostics automatically selects per-shot environments and downloads/caches matching free **CC0 Poly Haven HDRI maps**, while FFmpeg automatically composites transparent frames over the intended environment backdrop.
+4. **Unified Free 3D Asset, Character & Animation Library** — One shared search, download, license verification, SQLite metadata, and CPU Blender validation pipeline supporting:
+   - **Props, Machinery & Environments:** **3D Asset Server**, **Poly Haven** (models/HDRIs/materials), **Grab3D**.
+   - **Rigged & Animated Characters / Clips:** **Gobkit** (396+ free CC0 rigged & animated GLB characters, zero API key), **3D Valley** (optional free CC0 API key via `THREEDVALLEY_API_KEY`), and optional **local Mixamo FBX / GLB import**.
+   - Includes skeleton/bone inspection, canonical humanoid mapping, safe retargeting (rejecting incompatible rigs), Blender **NLA animation sequencing** with smooth transitions, and automatic **ground-contact snapping**.
+5. **Blender 5.3 Procedural + Imported 3D Engine** — Compiles procedural geometry, imported `.glb`/`.gltf`/`.fbx`/`.obj`/`.blend` models, rigged characters, and procedural 3D environments with Principled BSDF materials, 9:16 cameras, lighting, F-curve easing, and constraints.
+6. **Animation & Environment QC Inspection (CPU-Only)** — Renders low-res 25% / 4-sample CPU contact sheets under `10_renders/inspection/`, checks scene structure, motion continuity, camera framing, World shaders, accidental black/transparent backgrounds, and character rig/ground contact, runs honest multimodal Vision AI only when the connected ACP runtime advertises `promptCapabilities.image`, and applies reversible checkpointed repairs.
+7. **Multi-GPU Cycles Architecture** — Supports **CPU** (default), **NVIDIA OptiX** (preferred for RTX), **NVIDIA CUDA**, and **AMD HIP** (opt-in) with independent per-backend health tracking, multi-GPU device selection, mixed-backend prevention, safe 64×64 preflight checks, and crash recovery.
+8. **Voice Studio & Subtitles** — Provider-independent TTS (ElevenLabs, Google Cloud TTS, or manual audio import), duration fitting, and synchronized SRT/VTT subtitles.
+9. **FFmpeg Video Assembly & Thumbnail/Metadata Studio** — Combines completed PNG frames (with automatic alpha-channel background compositing), WAV narration, burned/soft subtitles, optional music/SFX, Blender/AI thumbnails, and validated YouTube metadata.
+10. **Optional YouTube Publishing** — Independent OAuth 2.0 PKCE uploader with resumable uploads and local package preservation (disabled by default).
 
 ---
 
@@ -49,14 +53,15 @@ No paid 3D generation APIs (such as Meshy or Tripo) are required, no YouTube upl
 src/
 ├── main/
 │   ├── acp/          # Antigravity ACP client, WorkspaceGuard, multimodal capability check
-│   ├── assets/       # Free 3D providers (shep3d, Poly Haven, Grab3D), licenseFilter, safeDownloader
-│   ├── automation/   # AutomationService + modular 13-stage ProductionOrchestrator
+│   ├── assets/       # Unified free 3D/character/animation providers (shep3d, Poly Haven, Grab3D, Gobkit, 3D Valley, Mixamo local)
+│   ├── automation/   # AutomationService + modular ProductionOrchestrator
 │   ├── blender/      # BlenderService, gpuBackendManager (CPU/OptiX/CUDA/HIP)
 │   ├── content/      # AiContentService, animationDirector, JSON schema validators
 │   ├── db/           # SQLite (node:sqlite WAL) persistence & additive migrations
+│   ├── environment/  # EnvironmentDirectorService, 10 style presets, AI diagnostics & CC0 HDRI resolver
 │   ├── inspection/   # AnimationInspectionService (CPU QC & reversible safe repairs)
 │   ├── projects/     # ProjectManager & workspace directory scaffolding
-│   ├── system/       # Environment probe & sanitized diagnostics
+│   ├── system/       # Cross-platform OS layer (Linux/Windows), environment probe & diagnostics
 │   ├── thumbnail/    # Thumbnail & YouTube metadata service
 │   ├── tts/          # ElevenLabs & Google Cloud TTS adapters + OS keychain credential store
 │   ├── video/        # FFmpeg assembly & FFprobe validation
@@ -145,9 +150,11 @@ npm run build
 npm start
 ```
 
-**Windows Installer / Portable Build:**
-- Build locally on Windows with `npm run package:win` (outputs NSIS installer + portable `.exe` in `dist-release-win/`), **or**
-- Download build artifacts from the **Windows Build & Verification** GitHub Actions workflow (`.github/workflows/windows-build.yml`).
+**Windows Installer Wizard (Optional) & No-Install Portable `.exe`:**
+- **Download prebuilt `.exe` files from GitHub Actions:** Open the **Actions** tab → latest **Windows Build & Verification** run → **Artifacts** → **`ShortsFactory-windows-x64`**, which includes BOTH:
+  - **`ShortsFactory-Setup-1.0.0-win-x64.exe`** — Optional Windows installation wizard (*Next → Choose Install Folder → Desktop & Start Menu shortcuts → Uninstaller*; user-level install, no admin prompt required).
+  - **`ShortsFactory-Portable-1.0.0-win-x64.exe`** — Zero-install portable executable (double-click and run directly without installing).
+- **Or build both locally on Windows:** Run `npm run package:win` (outputs both `.exe` files in `dist-release-win/`).
 
 ### 3. First Launch & Windows Notes
 
