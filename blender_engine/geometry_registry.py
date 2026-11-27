@@ -1081,12 +1081,12 @@ def resolve_geometry_family(geometry_type: str) -> Optional[str]:
 
     # Order matters: more specific composite geometry patterns first
     rules = [
-        ("hollow_cylinder_cutaway", ["boolean_wedge", "cutaway", "hollow_cylind"]),
+        ("hollow_cylinder_cutaway", ["boolean_wedge", "boolean_sliced", "sliced_", "cutaway", "hollow_cylind", "tub", "drum", "tumbler", "glass"]),
         ("particle_with_trail", ["bezier_trail", "motion_trail", "particle_trail"]),
         ("atom_with_shell", ["electron_shell", "orbital", "atom"]),
         ("dumbbell_cluster", ["dumbbell", "diatomic", "molecule"]),
-        ("expanding_torus_ring", ["torus", "shock_ring", "wave_ring"]),
-        ("radial_arrows", ["radial_arrow", "field_cone", "vector_array"]),
+        ("expanding_torus_ring", ["torus", "shock_ring", "wave_ring", "annulus", "ring"]),
+        ("radial_arrows", ["radial_arrow", "field_cone", "vector_array", "arrow", "vector"]),
         ("beam_array", ["beam_array", "photon_ray", "laser_array"]),
         ("branching_structure", ["branching", "avalanche_tree", "dendrite", "lightning"]),
         ("analog_gauge", ["dial_housing", "pivoting_needle", "gauge", "meter"]),
@@ -1094,11 +1094,12 @@ def resolve_geometry_family(geometry_type: str) -> Optional[str]:
         ("extruded_text_label", ["3d_text", "text_panel", "callout", "extruded_text"]),
         ("studio_environment", ["cyclorama", "studio_backdrop", "studio_environment"]),
         ("mechanical_gear_assembly", ["gear", "ratchet", "cam_assembly"]),
-        ("beveled_box", ["beveled_box", "box_and_handle", "housing", "chassis", "panel", "wall", "enclosure"]),
+        ("beveled_box", ["beveled_box", "box_and_handle", "housing", "chassis", "panel", "wall", "enclosure", "cabinet", "box", "block", "slab", "frame", "plate", "lid"]),
         ("disc_membrane", ["disc_membrane", "disc", "retainer_ring", "window_cap"]),
-        ("wire_or_tube", ["bezier_tube", "wire", "busbar", "conductor", "tube"]),
-        ("stepped_cylinder", ["stepped_cylinder", "cylinder", "cylindrical", "collar", "shaft", "rod", "stage", "chuck"]),
-        ("sphere_cluster", ["uv_sphere", "icosphere", "sphere_array", "sphere_cloud", "sphere_cluster", "sphere_mesh"]),
+        ("wire_or_tube", ["bezier_tube", "wire", "busbar", "conductor", "tube", "spring", "strut", "damper", "pipe", "cable", "hose", "coil"]),
+        ("stepped_cylinder", ["stepped_cylinder", "cylinder", "cylindrical", "collar", "shaft", "rod", "stage", "chuck", "bolt", "screw", "pin", "piston", "nozzle", "valve", "barrel"]),
+        ("sphere_cluster", ["uv_sphere", "icosphere", "sphere_array", "sphere_cloud", "sphere_cluster", "sphere_mesh", "cluster", "clump", "cloth", "laundry", "droplet", "bead"]),
+        ("mechanical_gear_assembly", ["rig", "assembly"]),
     ]
 
     for family, keywords in rules:
