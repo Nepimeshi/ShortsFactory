@@ -196,6 +196,7 @@ CRITICAL STORYBOARD REQUIREMENTS:
 2. Describe concrete physical geometry, cutaways, transforms, keyframes, lighting rigs, and materials that Blender Python scripts can actually construct—NEVER vague artistic prose like "magical sparks" or "abstract energy".
 3. Coordinates and dimensions MUST be realistic 3D vectors in meters \`[x, y, z]\` suitable for a vertical 9:16 frame (Z is up in Blender).
 4. Include exact camera start/end positions, lookAt target, focal length in mm, and camera motion.
+5. For every object's \`geometryType\`, you MUST pick one of these exact supported Blender builder values (do NOT invent custom \`procedural_*\` names): \`beveled_box\`, \`hollow_cylinder_cutaway\`, \`disc_membrane\`, \`stepped_cylinder\`, \`wire_or_tube\`, \`studio_environment\`, \`sphere_cluster\`, \`dumbbell_cluster\`, \`atom_with_shell\`, \`particle_with_trail\`, \`extruded_text_label\`, \`expanding_torus_ring\`, \`radial_arrows\`, \`beam_array\`, \`branching_structure\`, \`analog_gauge\`, \`speaker_cone\`, \`mechanical_gear_assembly\`.
 
 Respond with ONLY a single valid JSON object matching this exact schema:
 {
@@ -210,7 +211,7 @@ Respond with ONLY a single valid JSON object matching this exact schema:
         {
           "name": "unique_snake_case_object_name",
           "role": "hero" | "prop" | "environment" | "cutaway" | "label",
-          "geometryType": "procedural_cylinder_assembly",
+          "geometryType": "stepped_cylinder",
           "positionMeters": [0, 0, 0.5],
           "dimensionsMeters": [0.4, 0.4, 0.8],
           "materialAppearance": "Brushed steel, metallic=0.9, roughness=0.25, baseColor=#b8c0c8"
