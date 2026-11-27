@@ -117,7 +117,16 @@ test("Atomic JSON writes, SQLite transaction rollback, and log pruning/rotation 
   }
 });
 
-test("Video quality validation uses project config, validates SRT timestamps, rejects silent audio, and includes accuracy disclaimer", async () => {
+test("Video quality validation uses project config, validates SRT timestamps, rejects silent audio, and includes accuracy disclaimer", async (t) => {
+  try {
+    execFileSync(process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", ["-version"], {
+      stdio: "ignore",
+      timeout: 4000
+    });
+  } catch {
+    t.skip("FFmpeg not installed in this CI environment");
+    return;
+  }
   const env = setupTempQaEnv();
   try {
     // Bad & good SRT timestamp checks
