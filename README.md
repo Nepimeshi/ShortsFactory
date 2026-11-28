@@ -2,8 +2,6 @@
 
 **Local-first, AI-assisted 3D educational YouTube Shorts production studio** built with Electron, React 19, TypeScript, Blender 5.3, FFmpeg, SQLite, and Google Antigravity ACP.
 
-> **License Notice:** Shorts Factory is licensed under the **PolyForm Noncommercial License 1.0.0** ([LICENSE](LICENSE)). It does not grant unrestricted commercial redistribution rights.
-
 ---
 
 ## Purpose & Highlights
@@ -230,5 +228,5 @@ npm run package:win
 
 ## License
 
-Licensed under the **PolyForm Noncommercial License 1.0.0** — see [LICENSE](LICENSE).
+This project is licensed under the [MIT License](LICENSE).
 Third-party 3D assets downloaded via Poly Haven, 3D Asset Server, or Grab3D retain their individual licenses (CC0 or CC BY) and are excluded from this repository.
